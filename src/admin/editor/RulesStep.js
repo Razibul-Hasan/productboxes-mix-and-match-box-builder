@@ -26,7 +26,7 @@ import {
 } from '../components/wp';
 import { NumberField, tierLabel, useOpenOnError } from './fields';
 import GiftProductField from './GiftProductField';
-import { toNumber } from './state';
+import { curatedOf, toNumber } from './state';
 
 const MAX_ROWS = 6;
 function moneyPrefix( money ) {
@@ -305,10 +305,134 @@ function RowsEditor( { kind, draft, errors, dispatch } ) {
 	);
 }
 
+// The discount a shopper gets for taking every item of a curated set.
+function CuratedPanel( { draft, errors, dispatch } ) {
+	const { money } = useAdmin();
+	const formatMoney = useMoney();
+	const decimals = Number.isInteger( money.decimals ) ? money.decimals : 2;
+	const curated = curatedOf( draft.config );
+	const kind = curated.discount_type;
+	const panel = useOpenOnError(
+		errors,
+		[ 'curated.', 'box.allow_duplicates' ],
+		true
+	);
+	const set = ( path, value ) => dispatch( { type: 'set', path, value } );
+	// "%s box" reads oddly for a set, so a set price has no preview line.
+	const label =
+		kind === 'box_price'
+			? ''
+			: tierLabel(
+					{ discount_type: kind, value: curated.value },
+					formatMoney,
+					( amount ) => toMinor( amount, decimals )
+			  );
+	const options = [
+		{
+			value: 'percent',
+			label: __( 'Percent', 'productboxes-mix-and-match-box-builder' ),
+		},
+		{
+			value: 'fixed_amount',
+			label: __( 'Amount off', 'productboxes-mix-and-match-box-builder' ),
+		},
+		{
+			value: 'box_price',
+			label: __( 'Set price', 'productboxes-mix-and-match-box-builder' ),
+		},
+	];
+
+	return (
+		<PanelBody
+			title={ __(
+				'Full set discount',
+				'productboxes-mix-and-match-box-builder'
+			) }
+			{ ...panel }
+		>
+			<VStack spacing={ 4 }>
+				<ToggleGroupControl
+					label={ __(
+						'Discount type',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					isBlock
+					value={ kind }
+					onChange={ ( value ) =>
+						set( 'curated.discount_type', value )
+					}
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+				>
+					{ options.map( ( option ) => (
+						<ToggleGroupControlOption
+							key={ option.value }
+							value={ option.value }
+							label={ option.label }
+						/>
+					) ) }
+				</ToggleGroupControl>
+				<NumberField
+					label={
+						kind === 'box_price'
+							? __(
+									'Price for the full set',
+									'productboxes-mix-and-match-box-builder'
+							  )
+							: __(
+									'Discount',
+									'productboxes-mix-and-match-box-builder'
+							  )
+					}
+					prefix={
+						kind === 'percent' ? undefined : (
+							<InputControlPrefixWrapper>
+								{ moneyPrefix( money ) }
+							</InputControlPrefixWrapper>
+						)
+					}
+					suffix={
+						kind === 'percent' ? (
+							<InputControlSuffixWrapper>
+								%
+							</InputControlSuffixWrapper>
+						) : undefined
+					}
+					value={ curated.value }
+					error={ errors[ 'curated.value' ] }
+					help={ __(
+						'Shoppers get this only when they take every item.',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					onChange={ ( value ) => set( 'curated.value', value ) }
+				/>
+				{ label ? (
+					<Text variant="muted">
+						{ sprintf(
+							/* translators: %s: What shoppers see, such as "10% off". */
+							__(
+								'Shoppers see: %s',
+								'productboxes-mix-and-match-box-builder'
+							),
+							label
+						) }
+					</Text>
+				) : null }
+				{ errors[ 'box.allow_duplicates' ] ? (
+					<Notice status="error" isDismissible={ false }>
+						{ errors[ 'box.allow_duplicates' ] }
+					</Notice>
+				) : null }
+			</VStack>
+		</PanelBody>
+	);
+}
+
 export default function RulesStep( { draft, errors, dispatch } ) {
 	const { money } = useAdmin();
 	const { config } = draft;
 	const { box, extras } = config;
+	const isCurated = config.type === 'curated';
 	const set = ( path, value ) => dispatch( { type: 'set', path, value } );
 	// These panels start closed, but open by themselves when a field in them has a problem.
 	const rulesPanel = useOpenOnError( errors, [ 'box.', 'bundle.' ] );
@@ -369,9 +493,24 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 								'productboxes-mix-and-match-box-builder'
 							),
 						},
+						{
+							value: 'curated',
+							label: __(
+								'Curated set',
+								'productboxes-mix-and-match-box-builder'
+							),
+						},
 					] }
 				/>
 			</PanelBody>
+
+			{ isCurated ? (
+				<CuratedPanel
+					draft={ draft }
+					errors={ errors }
+					dispatch={ dispatch }
+				/>
+			) : null }
 
 			<PanelBody
 				title={ __(
@@ -381,30 +520,34 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 				{ ...rulesPanel }
 			>
 				<VStack spacing={ 5 }>
-					<RangeControl
-						label={ __(
-							'Box holds up to',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						value={ Number( box.capacity ) }
-						min={ 1 }
-						max={ 48 }
-						help={
-							errors[ 'box.capacity' ]
-								? errors[ 'box.capacity' ]
-								: sprintf(
-										/* translators: %s: Number of slots. */
-										__(
-											'Shoppers see %s slots.',
-											'productboxes-mix-and-match-box-builder'
-										),
-										String( box.capacity )
-								  )
-						}
-						onChange={ ( value ) => set( 'box.capacity', value ) }
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
-					/>
+					{ isCurated ? null : (
+						<RangeControl
+							label={ __(
+								'Box holds up to',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							value={ Number( box.capacity ) }
+							min={ 1 }
+							max={ 48 }
+							help={
+								errors[ 'box.capacity' ]
+									? errors[ 'box.capacity' ]
+									: sprintf(
+											/* translators: %s: Number of slots. */
+											__(
+												'Shoppers see %s slots.',
+												'productboxes-mix-and-match-box-builder'
+											),
+											String( box.capacity )
+									  )
+							}
+							onChange={ ( value ) =>
+								set( 'box.capacity', value )
+							}
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
+						/>
+					) }
 					{ config.type === 'tiered' ? (
 						<RangeControl
 							label={ __(
@@ -462,20 +605,24 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 							/>
 						</HStack>
 					) : null }
-					<ToggleControl
-						__nextHasNoMarginBottom
-						label={ __(
-							'Allow the same product twice',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						help={ __(
-							'Limit how many of one product fit in a box.',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						checked={ box.allow_duplicates }
-						onChange={ ( on ) => set( 'box.allow_duplicates', on ) }
-					/>
-					{ box.allow_duplicates ? (
+					{ isCurated ? null : (
+						<ToggleControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Allow the same product twice',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							help={ __(
+								'Limit how many of one product fit in a box.',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							checked={ box.allow_duplicates }
+							onChange={ ( on ) =>
+								set( 'box.allow_duplicates', on )
+							}
+						/>
+					) }
+					{ ! isCurated && box.allow_duplicates ? (
 						<NumberField
 							label={ __(
 								'Max of one product',
@@ -494,7 +641,7 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 							}
 						/>
 					) : null }
-					{ errors[ 'box.allow_duplicates' ] ? (
+					{ ! isCurated && errors[ 'box.allow_duplicates' ] ? (
 						<Notice status="error" isDismissible={ false }>
 							{ errors[ 'box.allow_duplicates' ] }
 						</Notice>

@@ -139,6 +139,28 @@ final class Templates {
 					),
 				),
 			),
+			array(
+				'id'          => 'complete',
+				'title'       => __( 'Complete the set', 'productboxes-mix-and-match-box-builder' ),
+				'type_label'  => __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
+				'description' => __( 'A set you choose. 10% off when shoppers take every item.', 'productboxes-mix-and-match-box-builder' ),
+				'art'         => array( 'soap', 'candle', 'tea', 'honey' ),
+				'config'      => array(
+					'type'    => 'curated',
+					'box'     => array(
+						'allow_duplicates' => false,
+						'max_per_product'  => 1,
+					),
+					'curated' => array(
+						'discount_type' => 'percent',
+						'value'         => 10,
+					),
+					'design'  => array(
+						'headline' => __( 'Complete the set and save', 'productboxes-mix-and-match-box-builder' ),
+						'sticker'  => __( 'Save 10%', 'productboxes-mix-and-match-box-builder' ),
+					),
+				),
+			),
 		);
 
 		/**
@@ -171,12 +193,12 @@ final class Templates {
 	 * Used only when a box is created with a type and the blank template. The
 	 * merchant changes every number in the editor.
 	 *
-	 * @param string $type Box type: tiered, fixed or bundle.
+	 * @param string $type Box type: tiered, fixed, bundle or curated.
 	 * @return array Partial config, or an empty array for an unknown type.
 	 */
 	public static function starter( $type ) {
 		$starters = array(
-			'tiered' => array(
+			'tiered'  => array(
 				'type'  => 'tiered',
 				'box'   => array(
 					'capacity'        => 12,
@@ -188,7 +210,7 @@ final class Templates {
 					self::step( 6, 'percent', 15 ),
 				),
 			),
-			'fixed'  => array(
+			'fixed'   => array(
 				'type'  => 'fixed',
 				'box'   => array(
 					'capacity'        => 6,
@@ -199,7 +221,7 @@ final class Templates {
 					self::step( 6, 'percent', 10 ),
 				),
 			),
-			'bundle' => array(
+			'bundle'  => array(
 				'type'   => 'bundle',
 				'box'    => array(
 					'capacity'        => 3,
@@ -209,6 +231,17 @@ final class Templates {
 				'bundle' => array(
 					'qty'   => 3,
 					'price' => 0,
+				),
+			),
+			'curated' => array(
+				'type'    => 'curated',
+				'box'     => array(
+					'allow_duplicates' => false,
+					'max_per_product'  => 1,
+				),
+				'curated' => array(
+					'discount_type' => 'percent',
+					'value'         => 10,
 				),
 			),
 		);

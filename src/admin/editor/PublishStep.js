@@ -17,7 +17,7 @@ import { copyText } from '../copy-text';
 import { useAdmin } from '../context';
 import { useRequest } from '../hooks';
 import { TEMPLATES } from './design-defaults';
-import { stepForPath } from './state';
+import { curatedOf, stepForPath } from './state';
 import { localInputToUtc, utcToLocalInput } from './time';
 import {
 	HStack,
@@ -64,6 +64,9 @@ const PLACEMENTS = [
 ];
 
 function sizeBadge( config ) {
+	if ( config.type === 'curated' ) {
+		return __( 'Full set', 'productboxes-mix-and-match-box-builder' );
+	}
 	if ( config.type === 'bundle' ) {
 		return sprintf(
 			/* translators: %d: Number of items. */
@@ -90,6 +93,19 @@ function sizeBadge( config ) {
 }
 
 function discountBadge( config ) {
+	if ( config.type === 'curated' ) {
+		const { discount_type: kind, value } = curatedOf( config );
+		if ( kind === 'percent' ) {
+			return sprintf(
+				/* translators: %s: Discount percentage. */
+				__( '%s%% off', 'productboxes-mix-and-match-box-builder' ),
+				String( value )
+			);
+		}
+		return kind === 'box_price'
+			? __( 'Set price', 'productboxes-mix-and-match-box-builder' )
+			: __( 'Amount off', 'productboxes-mix-and-match-box-builder' );
+	}
 	if ( config.type === 'bundle' ) {
 		return __( 'Bundle price', 'productboxes-mix-and-match-box-builder' );
 	}

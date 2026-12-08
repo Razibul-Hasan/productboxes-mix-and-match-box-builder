@@ -22,6 +22,7 @@ export function rulesKey( payload ) {
 		config.box,
 		config.sizes,
 		config.bundle,
+		config.curated,
 		( payload.products || [] ).map( ( p ) => p.id ),
 	] );
 }

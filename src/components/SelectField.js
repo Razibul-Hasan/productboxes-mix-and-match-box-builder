@@ -29,7 +29,15 @@ export default function SelectField( {
 						const v = typeof o === 'string' ? o : o.value;
 						const l = typeof o === 'string' ? o : o.label;
 						return (
-							<option key={ v } value={ v }>
+							<option
+								key={ v }
+								value={ v }
+								disabled={
+									typeof o === 'string'
+										? undefined
+										: o.disabled
+								}
+							>
 								{ l }
 							</option>
 						);

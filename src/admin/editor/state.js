@@ -35,6 +35,23 @@ export function stepFromQuery( value ) {
 const MAX_CAPACITY = 48;
 const MAX_PERCENT = 90;
 
+/** What a curated set starts with; the server's default for older configs. */
+export const CURATED_DEFAULTS = {
+	discount_type: 'percent',
+	value: 10,
+	required: [],
+};
+
+/**
+ * The curated section of a config, with defaults for anything missing.
+ *
+ * @param {Object} config Campaign config.
+ * @return {{discount_type: string, value: number|string, required: number[]}} Curated rules.
+ */
+export function curatedOf( config ) {
+	return { ...CURATED_DEFAULTS, ...( config.curated || {} ) };
+}
+
 /**
  * Set a value deep inside an object without changing the original. Numeric path
  * parts index arrays; every other part is an object key.
@@ -179,6 +196,19 @@ export function editorReducer( state, action ) {
 				'set:' + action.path,
 				action.time
 			);
+		case 'patch': {
+			// Several fields in one edit, so one undo step undoes them together.
+			let config = state.draft.config;
+			Object.keys( action.values ).forEach( ( path ) => {
+				config = setIn( config, path, action.values[ path ] );
+			} );
+			return edit(
+				state,
+				{ ...state.draft, config },
+				'patch:' + Object.keys( action.values ).join( ',' ),
+				action.time
+			);
+		}
 		case 'title':
 			return edit(
 				state,
@@ -304,12 +334,19 @@ function neededItems( config ) {
 	if ( config.type === 'tiered' ) {
 		return toNumber( config.box.min_items ) || 0;
 	}
+	if ( config.type === 'curated' ) {
+		// A set is at least two items; each is taken once.
+		return 2;
+	}
 	return toNumber( config.bundle.qty ) || 0;
 }
 
 // The most items a hand-picked list can supply; per-product caps are left out.
 function reachableItems( config ) {
 	const count = new Set( config.products.ids.map( Number ) ).size;
+	if ( config.type === 'curated' ) {
+		return count;
+	}
 	return config.box.allow_duplicates
 		? count * Math.max( 1, toNumber( config.box.max_per_product ) || 1 )
 		: count;
@@ -389,7 +426,15 @@ const RULES = {
 	},
 	products( draft, errors ) {
 		const products = draft.config.products;
-		if ( products.source === 'manual' && products.ids.length === 0 ) {
+		if ( draft.config.type === 'curated' && products.source !== 'manual' ) {
+			errors[ 'products.source' ] = __(
+				'A curated set uses the products you pick by hand.',
+				'productboxes-mix-and-match-box-builder'
+			);
+		} else if (
+			products.source === 'manual' &&
+			products.ids.length === 0
+		) {
 			errors[ 'products.ids' ] = __(
 				'Pick at least one product.',
 				'productboxes-mix-and-match-box-builder'
@@ -406,8 +451,12 @@ const RULES = {
 	},
 	rules( draft, errors ) {
 		const { config } = draft;
-		const capacity = toNumber( config.box.capacity );
-		if (
+		const curated = config.type === 'curated';
+		let capacity = toNumber( config.box.capacity );
+		if ( curated ) {
+			// A curated set holds one of each product; the box size is not a setting.
+			capacity = Math.max( 1, reachableItems( config ) );
+		} else if (
 			! isWhole( capacity ) ||
 			capacity < 1 ||
 			capacity > MAX_CAPACITY
@@ -459,7 +508,21 @@ const RULES = {
 				);
 			}
 		}
-		if ( config.box.allow_duplicates ) {
+		if ( curated ) {
+			const { discount_type: kind, value: raw } = curatedOf( config );
+			const value = toNumber( raw );
+			if ( ! Number.isFinite( value ) || value <= 0 ) {
+				errors[ 'curated.value' ] = __(
+					'Set a discount above zero for the full set.',
+					'productboxes-mix-and-match-box-builder'
+				);
+			} else if ( kind === 'percent' && value > MAX_PERCENT ) {
+				errors[ 'curated.value' ] = __(
+					'Percent discounts go up to 90.',
+					'productboxes-mix-and-match-box-builder'
+				);
+			}
+		} else if ( config.box.allow_duplicates ) {
 			const max = toNumber( config.box.max_per_product );
 			if ( ! isWhole( max ) || max < 1 || max > capacity ) {
 				errors[ 'box.max_per_product' ] = __(
@@ -474,10 +537,15 @@ const RULES = {
 			config.products.ids.length > 0 &&
 			neededItems( config ) > reachableItems( config )
 		) {
-			errors[ 'box.allow_duplicates' ] = __(
-				'The picked products can’t fill this box. Pick more products, or allow more of each one.',
-				'productboxes-mix-and-match-box-builder'
-			);
+			errors[ 'box.allow_duplicates' ] = curated
+				? __(
+						'A set needs at least two products. Pick more products.',
+						'productboxes-mix-and-match-box-builder'
+				  )
+				: __(
+						'The picked products can’t fill this box. Pick more products, or allow more of each one.',
+						'productboxes-mix-and-match-box-builder'
+				  );
 		}
 		const wrap = config.extras.gift_wrap;
 		if ( wrap.enabled ) {

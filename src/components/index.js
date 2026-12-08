@@ -27,4 +27,5 @@ export { default as BoxSizePicker } from './BoxSizePicker';
 export { default as BoxPanel } from './BoxPanel';
 export { default as BoxSummaryBar } from './BoxSummaryBar';
 export { default as Countdown } from './Countdown';
+export { default as PricePair } from './PricePair';
 export { MoneyProvider, useMoney } from './MoneyContext';

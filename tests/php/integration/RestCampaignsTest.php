@@ -206,6 +206,10 @@ class RestCampaignsTest extends \WP_UnitTestCase {
 		$this->assertSame( 3, $bundle['config']['bundle']['qty'] );
 		$this->assertSame( 3, $bundle['config']['box']['capacity'] );
 
+		$curated = $this->send( 'POST', '/mmbb/v1/campaigns', array( 'type' => 'curated' ) )->get_data();
+		$this->assertSame( 'curated', $curated['config']['type'] );
+		$this->assertSame( 10, (int) $curated['config']['curated']['value'] );
+
 		// A preset keeps its own rules; the type only applies to the blank template.
 		$preset = $this->send(
 			'POST',

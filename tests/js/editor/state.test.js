@@ -106,6 +106,20 @@ describe( 'editorReducer', () => {
 		expect( state.dirty ).toBe( false );
 	} );
 
+	it( 'patches several fields as one undo step', () => {
+		let state = initEditor( campaign() );
+		state = editorReducer( state, {
+			type: 'patch',
+			values: { 'products.ids': [ 8 ], 'curated.required': [ 8 ] },
+		} );
+		expect( state.draft.config.products.ids ).toEqual( [ 8 ] );
+		expect( state.draft.config.curated.required ).toEqual( [ 8 ] );
+		expect( state.dirty ).toBe( true );
+		state = editorReducer( state, { type: 'undo' } );
+		expect( state.draft.config.products.ids ).toEqual( [ 7 ] );
+		expect( state.dirty ).toBe( false );
+	} );
+
 	it( 'edits the title', () => {
 		let state = initEditor( campaign() );
 		state = editorReducer( state, { type: 'title', value: 'New name' } );
@@ -472,6 +486,76 @@ describe( 'rules validation', () => {
 		expect( bundle( { qty: 13 } ) ).toHaveProperty( [ 'bundle.qty' ] );
 	} );
 
+	it( 'checks the discount of a curated set and ignores box size and tiers', () => {
+		const curated = ( overrides, extra = {} ) =>
+			errorsFor( 'rules', {
+				type: 'curated',
+				curated: {
+					discount_type: 'percent',
+					value: 10,
+					required: [],
+					...overrides,
+				},
+				products: { ...config().products, ids: [ 7, 8 ] },
+				tiers: [],
+				box: { ...config().box, capacity: '' },
+				...extra,
+			} );
+		expect( curated( {} ) ).toEqual( {} );
+		expect( curated( { value: 0 } ) ).toEqual( {
+			'curated.value': 'Set a discount above zero for the full set.',
+		} );
+		expect( curated( { value: '' } ) ).toHaveProperty( [
+			'curated.value',
+		] );
+		expect( curated( { value: 91 } ) ).toHaveProperty( [
+			'curated.value',
+		] );
+		expect(
+			curated( { discount_type: 'fixed_amount', value: 91 } )
+		).toEqual( {} );
+		expect(
+			curated( { discount_type: 'box_price', value: 0 } )
+		).toHaveProperty( [ 'curated.value' ] );
+	} );
+
+	it( 'needs two products for a curated set, however many of each are allowed', () => {
+		const curated = ( ids ) =>
+			errorsFor( 'rules', {
+				type: 'curated',
+				products: { ...config().products, ids },
+			} );
+		expect( curated( [ 7, 7 ] ) ).toHaveProperty( [
+			'box.allow_duplicates',
+		] );
+		expect( curated( [ 7 ] ) ).toHaveProperty( [ 'box.allow_duplicates' ] );
+		expect( curated( [ 7, 8 ] ) ).toEqual( {} );
+		// Nothing picked is the Products step's error, not this one.
+		expect( curated( [] ) ).toEqual( {} );
+	} );
+
+	it( 'keeps a curated set to hand-picked products', () => {
+		const products = ( source, ids ) =>
+			errorsFor( 'products', {
+				type: 'curated',
+				products: {
+					...config().products,
+					source,
+					ids,
+					term_ids: [ 2 ],
+				},
+			} );
+		expect( products( 'manual', [ 7, 8 ] ) ).toEqual( {} );
+		expect( products( 'category', [] ) ).toEqual( {
+			'products.source':
+				'A curated set uses the products you pick by hand.',
+		} );
+		expect( products( 'tag', [ 7 ] ) ).toHaveProperty( [
+			'products.source',
+		] );
+		expect( products( 'manual', [] ) ).toHaveProperty( [ 'products.ids' ] );
+	} );
+
 	it( 'needs a gift wrap fee of zero or more when gift wrap is on', () => {
 		const extras = ( fee, enabled = true ) => ( {
 			gift_message: false,
@@ -545,6 +629,8 @@ describe( 'whole-draft validation', () => {
 		expect( stepForPath( 'products.ids' ) ).toBe( 'products' );
 		expect( stepForPath( 'tiers.1.qty' ) ).toBe( 'discounts' );
 		expect( stepForPath( 'bundle.price' ) ).toBe( 'discounts' );
+		expect( stepForPath( 'curated.value' ) ).toBe( 'discounts' );
+		expect( stepForPath( 'products.source' ) ).toBe( 'products' );
 		expect( stepForPath( 'design.layout' ) ).toBe( 'design' );
 	} );
 

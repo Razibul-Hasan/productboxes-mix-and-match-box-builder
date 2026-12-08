@@ -39,6 +39,7 @@ export default function SegmentedControl( {
 						type="button"
 						role="radio"
 						aria-checked={ v === ov }
+						disabled={ o.disabled }
 						onClick={ () => set( ov ) }
 					>
 						{ o.icon ? <Icon name={ o.icon } size={ 16 } /> : null }

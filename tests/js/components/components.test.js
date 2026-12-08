@@ -67,6 +67,7 @@ const samples = {
 	BoxPanel: { size: 12, items: [ item ], tiers, subtotal: 450, total: 405 },
 	BoxSummaryBar: { size: 12, items: [ item ], tiers, total: 405 },
 	Countdown: { seconds: 3600 },
+	PricePair: { total: 4050, compareAt: 4500 },
 };
 
 describe( 'Design component contract', () => {

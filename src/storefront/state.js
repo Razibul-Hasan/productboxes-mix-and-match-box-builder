@@ -13,16 +13,18 @@ import { quote } from '../shared/pricing';
  * Index the payload's products by id and read the rules from its config.
  *
  * @param {Object} payload Storefront payload.
- * @return {Object} { config, products, hideSoldOut }.
+ * @return {Object} { config, products (by id), list (payload order), hideSoldOut }.
  */
 export function createEnv( payload ) {
 	const products = {};
-	( payload.products || [] ).forEach( ( product ) => {
+	const list = payload.products || [];
+	list.forEach( ( product ) => {
 		products[ product.id ] = product;
 	} );
 	return {
 		config: payload.config,
 		products,
+		list,
 		hideSoldOut: Boolean( payload.config.box.hide_sold_out ),
 	};
 }
@@ -54,6 +56,9 @@ export function capacityFor( config, size ) {
 	if ( config.type === 'bundle' ) {
 		return Number( config.bundle.qty );
 	}
+	if ( config.type === 'curated' ) {
+		return Math.max( 0, Number( config.curated.set_size ) || 0 );
+	}
 	return Number( config.box.capacity );
 }
 
@@ -67,6 +72,9 @@ export function capacityFor( config, size ) {
  * @return {number} Items to remove, 0 when the box fits.
  */
 export function overBy( env, state ) {
+	if ( env.config.type === 'curated' ) {
+		return 0;
+	}
 	return Math.max(
 		0,
 		state.items.length - capacityFor( env.config, state.size )
@@ -152,6 +160,117 @@ export function cleanGift( config, gift ) {
 	};
 }
 
+const rowsByEnv = new WeakMap();
+
+/**
+ * The rows of a Curated set: the payload's products grouped by parent product, in
+ * first-appearance order. The first option of a row is its default. A simple product
+ * is a row with one option. Sold-out rows always show, even with 'hide sold out' on:
+ * the server counts them in the set size, so the shopper must see why the full set
+ * can't be taken.
+ *
+ * @param {Object} env Environment from createEnv().
+ * @return {Array} List of { productId, options, required }, empty for other types.
+ */
+export function curatedRows( env ) {
+	if ( env.config.type !== 'curated' ) {
+		return [];
+	}
+	if ( rowsByEnv.has( env ) ) {
+		return rowsByEnv.get( env );
+	}
+	const required = ( ( env.config.curated || {} ).required || [] ).map(
+		Number
+	);
+	const grouped = new Map();
+	( env.list || [] ).forEach( ( product ) => {
+		const row = grouped.get( product.product_id ) || {
+			productId: product.product_id,
+			options: [],
+			required: false,
+		};
+		row.options.push( product );
+		row.required =
+			row.required ||
+			required.includes( Number( product.product_id ) ) ||
+			required.includes( Number( product.id ) );
+		grouped.set( product.product_id, row );
+	} );
+	const rows = Array.from( grouped.values() );
+	rowsByEnv.set( env, rows );
+	return rows;
+}
+
+/**
+ * Whether a Curated row has an option in the set.
+ *
+ * @param {Object}   row   Row from curatedRows().
+ * @param {number[]} items Box items.
+ * @return {boolean} True when the row is on.
+ */
+export function rowIsOn( row, items ) {
+	return row.options.some( ( option ) => items.includes( option.id ) );
+}
+
+// The option a row starts on: its first one that is not sold out, else its first.
+function defaultOption( row ) {
+	return (
+		row.options.find( ( option ) => option.stock !== 0 ) || row.options[ 0 ]
+	);
+}
+
+// Items in row order: the chosen option of each row that is on.
+function curatedItems( rows, choice, isOn ) {
+	return rows
+		.filter( ( row ) => isOn( row ) )
+		.map( ( row ) => choice[ row.productId ] );
+}
+
+function curatedReducer( state, action, env ) {
+	const rows = curatedRows( env );
+	const row = rows.find( ( entry ) => entry.productId === action.productId );
+	switch ( action.type ) {
+		case 'toggleRow': {
+			if ( ! row ) {
+				return state;
+			}
+			const on = Boolean( action.on );
+			const was = rowIsOn( row, state.items );
+			if ( on === was ) {
+				return state;
+			}
+			const option = env.products[ state.choice[ row.productId ] ];
+			if ( ( ! on && row.required ) || ( on && option.stock === 0 ) ) {
+				return state;
+			}
+			return {
+				...state,
+				items: curatedItems( rows, state.choice, ( entry ) =>
+					entry === row ? on : rowIsOn( entry, state.items )
+				),
+			};
+		}
+		case 'pickOption': {
+			const option = row
+				? row.options.find( ( entry ) => entry.id === action.id )
+				: null;
+			if ( ! option || option.stock === 0 ) {
+				return state;
+			}
+			const choice = { ...state.choice, [ row.productId ]: option.id };
+			return {
+				...state,
+				choice,
+				items: curatedItems( rows, choice, ( entry ) =>
+					rowIsOn( entry, state.items )
+				),
+			};
+		}
+		default:
+			return state;
+	}
+}
+
 function addOne( state, env, id ) {
 	const capacity = capacityFor( env.config, state.size );
 	if (
@@ -182,10 +301,68 @@ function removeLast( items, id, how ) {
  * @return {Object} State.
  */
 export function emptyState( env ) {
+	if ( env.config.type === 'curated' ) {
+		const rows = curatedRows( env );
+		const choice = {};
+		rows.forEach( ( row ) => {
+			choice[ row.productId ] = defaultOption( row ).id;
+		} );
+		return {
+			items: curatedItems(
+				rows,
+				choice,
+				( row ) => env.products[ choice[ row.productId ] ].stock !== 0
+			),
+			choice,
+			size: 0,
+			gift: cleanGift( env.config, NO_GIFT ),
+		};
+	}
 	return {
 		items: [],
 		size: defaultSize( env.config ),
 		gift: cleanGift( env.config, NO_GIFT ),
+	};
+}
+
+// One pick per row, only known options that are in stock. Required rows are always on.
+function restoreCurated( env, fresh, saved ) {
+	const rows = curatedRows( env );
+	const picked = {};
+	( Array.isArray( saved.items ) ? saved.items : [] ).forEach( ( raw ) => {
+		const id = Number( raw );
+		const row = rows.find( ( entry ) =>
+			entry.options.some( ( option ) => option.id === id )
+		);
+		if (
+			row &&
+			! picked[ row.productId ] &&
+			env.products[ id ].stock !== 0
+		) {
+			picked[ row.productId ] = id;
+		}
+	} );
+	if ( ! Object.keys( picked ).length ) {
+		return fresh;
+	}
+	const choice = { ...fresh.choice };
+	const savedChoice = saved.choice || {};
+	rows.forEach( ( row ) => {
+		const wanted = Number(
+			picked[ row.productId ] || savedChoice[ row.productId ]
+		);
+		if ( row.options.some( ( option ) => option.id === wanted ) ) {
+			choice[ row.productId ] = wanted;
+		}
+	} );
+	const isOn = ( row ) =>
+		Boolean( picked[ row.productId ] ) ||
+		( row.required && env.products[ choice[ row.productId ] ].stock !== 0 );
+	return {
+		...fresh,
+		choice,
+		items: curatedItems( rows, choice, isOn ),
+		gift: cleanGift( env.config, saved.gift ),
 	};
 }
 
@@ -202,6 +379,9 @@ export function restore( env, saved ) {
 	if ( ! saved ) {
 		return state;
 	}
+	if ( env.config.type === 'curated' ) {
+		return restoreCurated( env, state, saved );
+	}
 	if (
 		env.config.type === 'fixed' &&
 		env.config.sizes.some( ( row ) => Number( row.qty ) === saved.size )
@@ -215,7 +395,8 @@ export function restore( env, saved ) {
 }
 
 /**
- * The reducer. Actions: add, setQty, removeAt, setSize, gift, reset.
+ * The reducer. Actions: add, setQty, removeAt, setSize, gift, reset. A Curated set
+ * takes toggleRow, pickOption, gift and reset instead.
  *
  * @param {Object} state  Current state.
  * @param {Object} action Action.
@@ -223,6 +404,15 @@ export function restore( env, saved ) {
  * @return {Object} Next state.
  */
 export function reducer( state, action, env ) {
+	if ( env.config.type === 'curated' ) {
+		return action.type === 'gift' || action.type === 'reset'
+			? reducerFor( state, action, env )
+			: curatedReducer( state, action, env );
+	}
+	return reducerFor( state, action, env );
+}
+
+function reducerFor( state, action, env ) {
 	switch ( action.type ) {
 		case 'add':
 			return addOne( state, env, action.id );
@@ -307,6 +497,10 @@ export function priceBox( env, state, decimals ) {
 	} );
 	return quote( env.config, rows, {
 		size: state.size,
+		set_size:
+			env.config.type === 'curated'
+				? Number( env.config.curated.set_size )
+				: undefined,
 		gift_wrap: state.gift.enabled,
 		decimals,
 	} );

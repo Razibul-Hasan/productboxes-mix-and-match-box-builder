@@ -1,10 +1,14 @@
 import {
+	boxDetails,
+	boxSummary,
+	boxTypeTitle,
 	canPause,
 	formatPercent,
 	formatShortDate,
 	placementInfo,
 	scheduleLabel,
 	statusInfo,
+	typeLabel,
 	typeSummary,
 } from '../../../src/admin/format';
 
@@ -31,6 +35,49 @@ describe( 'admin formatting', () => {
 				2
 			)
 		).toBe( 'Bundle price · any 3 for $18.00' );
+		expect(
+			typeSummary(
+				{
+					type: 'curated',
+					curated: { discount_type: 'percent', value: 10 },
+				},
+				money,
+				2
+			)
+		).toBe( 'Curated set · Full set saves 10%' );
+	} );
+
+	it( 'names and summarizes a curated set', () => {
+		const set = ( curated, ids = [ 1, 2, 3 ] ) => ( {
+			type: 'curated',
+			curated,
+			products: { ids },
+		} );
+		expect( typeLabel( 'curated' ) ).toBe( 'Curated set' );
+		expect( boxTypeTitle( 'curated' ) ).toBe( 'Curated set' );
+		expect(
+			boxSummary(
+				set( { discount_type: 'percent', value: 10 } ),
+				money,
+				2
+			)
+		).toBe( 'Curated set · Full set saves 10%' );
+		expect(
+			boxSummary(
+				set( { discount_type: 'fixed_amount', value: 5 } ),
+				money,
+				2
+			)
+		).toBe( 'Curated set · Full set saves $5.00' );
+		expect(
+			boxSummary(
+				set( { discount_type: 'box_price', value: 20 } ),
+				money,
+				2
+			)
+		).toBe( 'Curated set · Full set for $20.00' );
+		expect( boxDetails( set( {} ) ) ).toBe( 'Set of 3 items' );
+		expect( boxDetails( set( {}, [ 1 ] ) ) ).toBe( 'Set of 1 item' );
 	} );
 
 	it( 'formats dates on the store clock and adds the year only when needed', () => {

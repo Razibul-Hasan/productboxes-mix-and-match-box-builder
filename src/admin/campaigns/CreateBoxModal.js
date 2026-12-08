@@ -8,7 +8,7 @@ import { errorMessage } from '../hooks';
 import { navigate } from '../navigate';
 
 /**
- * The three ways a discount can work. Ids are the stored `config.type` values.
+ * The ways a discount can work. Ids are the stored `config.type` values.
  *
  * @return {Object[]} { id, title, description, example }.
  */
@@ -44,6 +44,18 @@ function boxTypes() {
 			),
 			example: __(
 				'3 for one price',
+				'productboxes-mix-and-match-box-builder'
+			),
+		},
+		{
+			id: 'curated',
+			title: boxTypeTitle( 'curated' ),
+			description: __(
+				'A set you choose. Shoppers can switch items off; the full set saves the most.',
+				'productboxes-mix-and-match-box-builder'
+			),
+			example: __(
+				'Full set = 10% off',
 				'productboxes-mix-and-match-box-builder'
 			),
 		},

@@ -79,6 +79,39 @@ export function formatPercent( value, locale ) {
 }
 
 /**
+ * What taking every item of a curated set saves: "Full set saves 10%", "Full set saves $5.00"
+ * or "Full set for $20.00".
+ *
+ * @param {Object}   config      Campaign config.
+ * @param {Function} formatMoney Formats minor units.
+ * @param {number}   decimals    Store currency decimals.
+ * @return {string} Saving line.
+ */
+function curatedSaving( config, formatMoney, decimals ) {
+	const curated = config.curated || {};
+	const value = Number( curated.value ) || 0;
+	if ( curated.discount_type === 'fixed_amount' ) {
+		return sprintf(
+			/* translators: %s: Amount taken off the full set, with currency. */
+			__( 'Full set saves %s', 'productboxes-mix-and-match-box-builder' ),
+			formatMoney( toMinor( value, decimals ) )
+		);
+	}
+	if ( curated.discount_type === 'box_price' ) {
+		return sprintf(
+			/* translators: %s: Price of the full set, with currency. */
+			__( 'Full set for %s', 'productboxes-mix-and-match-box-builder' ),
+			formatMoney( toMinor( value, decimals ) )
+		);
+	}
+	return sprintf(
+		/* translators: %s: Discount percentage. */
+		__( 'Full set saves %s%%', 'productboxes-mix-and-match-box-builder' ),
+		String( value )
+	);
+}
+
+/**
  * "Tiered mix · up to 12", "Fixed box · 4 / 6", "Bundle price · any 3 for $18".
  *
  * @param {Object}   config      Campaign config.
@@ -87,6 +120,13 @@ export function formatPercent( value, locale ) {
  * @return {string} Summary line.
  */
 export function typeSummary( config, formatMoney, decimals ) {
+	if ( config.type === 'curated' ) {
+		return (
+			__( 'Curated set', 'productboxes-mix-and-match-box-builder' ) +
+			' · ' +
+			curatedSaving( config, formatMoney, decimals )
+		);
+	}
 	if ( config.type === 'fixed' ) {
 		const sizes = ( config.sizes || [] ).map( ( size ) => size.qty );
 		const label = __(
@@ -138,6 +178,7 @@ export function typeLabel( type ) {
 		tiered: __( 'Tiered mix', 'productboxes-mix-and-match-box-builder' ),
 		fixed: __( 'Fixed box', 'productboxes-mix-and-match-box-builder' ),
 		bundle: __( 'Bundle price', 'productboxes-mix-and-match-box-builder' ),
+		curated: __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
 	};
 	return labels[ type ] || type;
 }
@@ -248,7 +289,7 @@ export function placementInfo( placement ) {
 /**
  * The name of each way a discount can work, as the Create a box modal says it.
  *
- * @param {string} type tiered, fixed or bundle.
+ * @param {string} type tiered, fixed, bundle or curated.
  * @return {string} Name.
  */
 export function boxTypeTitle( type ) {
@@ -265,6 +306,7 @@ export function boxTypeTitle( type ) {
 			'Set price bundle',
 			'productboxes-mix-and-match-box-builder'
 		),
+		curated: __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
 	};
 	return titles[ type ] || titles.tiered;
 }
@@ -279,6 +321,13 @@ export function boxTypeTitle( type ) {
  * @return {string} Summary line.
  */
 export function boxSummary( config, formatMoney, decimals ) {
+	if ( config.type === 'curated' ) {
+		return (
+			boxTypeTitle( 'curated' ) +
+			' · ' +
+			curatedSaving( config, formatMoney, decimals )
+		);
+	}
 	if ( config.type === 'fixed' ) {
 		const sizes = ( config.sizes || [] ).map( ( size ) => size.qty );
 		const title = boxTypeTitle( 'fixed' );
@@ -324,6 +373,20 @@ export function boxSummary( config, formatMoney, decimals ) {
  * @return {string} Detail line.
  */
 export function boxDetails( config ) {
+	if ( config.type === 'curated' ) {
+		const count = ( ( config.products && config.products.ids ) || [] )
+			.length;
+		return sprintf(
+			/* translators: %d: Number of items in the set. */
+			_n(
+				'Set of %d item',
+				'Set of %d items',
+				count,
+				'productboxes-mix-and-match-box-builder'
+			),
+			count
+		);
+	}
 	if ( config.type === 'fixed' ) {
 		const sizes = ( config.sizes || [] ).map( ( size ) => size.qty );
 		return sizes.length

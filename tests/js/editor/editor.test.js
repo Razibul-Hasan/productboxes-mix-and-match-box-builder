@@ -407,6 +407,92 @@ describe( 'box editor', () => {
 		).toBeTruthy();
 	} );
 
+	const curatedConfig = ( overrides = {} ) => ( {
+		type: 'curated',
+		curated: { discount_type: 'percent', value: 10, required: [] },
+		products: { ...baseConfig().products, ids: [ 11, 12 ] },
+		...overrides,
+	} );
+
+	it( 'shows the full set discount, and no box size or tier fields, for a curated set', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, curatedConfig() ) );
+		open( 'rules' );
+		expect( await screen.findByText( 'Full set discount' ) ).toBeTruthy();
+		expect(
+			screen.getByText(
+				'Shoppers get this only when they take every item.'
+			)
+		).toBeTruthy();
+		expect( screen.getByLabelText( 'Discount' ).value ).toBe( '10' );
+		expect( screen.queryByText( 'Discount tiers' ) ).toBeNull();
+		expect( screen.queryByText( 'Box holds up to' ) ).toBeNull();
+		expect(
+			screen.queryByText( 'Allow the same product twice' )
+		).toBeNull();
+		expect(
+			screen.getByRole( 'radio', { name: 'Curated set' } ).checked
+		).toBe( true );
+	} );
+
+	it( 'asks for a discount above zero on a curated set', async () => {
+		api.getCampaign.mockResolvedValue(
+			campaign(
+				{},
+				curatedConfig( {
+					curated: {
+						discount_type: 'percent',
+						value: 0,
+						required: [],
+					},
+				} )
+			)
+		);
+		open( 'rules' );
+		await screen.findByText( 'Full set discount' );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Continue to design' } )
+		);
+		expect(
+			await screen.findByText(
+				'Set a discount above zero for the full set.'
+			)
+		).toBeTruthy();
+	} );
+
+	it( 'marks curated items as required and has no source choice or per-product cap', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, curatedConfig() ) );
+		open( 'products' );
+		await screen.findByText( 'Add products' );
+		expect( screen.queryByText( 'Choose products by' ) ).toBeNull();
+		expect(
+			screen.getByText(
+				'A curated set uses the products you pick by hand.'
+			)
+		).toBeTruthy();
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Picked (2)' } ) );
+		const required = await screen.findByRole( 'checkbox', {
+			name: 'Required: Brown Butter Chip',
+		} );
+		expect( required.checked ).toBe( false );
+		fireEvent.click( required );
+		expect( required.checked ).toBe( true );
+		expect(
+			screen.getByText( /Required items can’t be switched off/ )
+		).toBeTruthy();
+		expect( screen.queryByText( 'Max per box' ) ).toBeNull();
+		// Taking the item out of the set also takes it off the required list.
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Remove Brown Butter Chip' } )
+		);
+		await waitFor( () =>
+			expect(
+				screen.queryByRole( 'checkbox', {
+					name: 'Required: Brown Butter Chip',
+				} )
+			).toBeNull()
+		);
+	} );
+
 	it( 'publishes to an existing page and shows success in the dialog', async () => {
 		api.publishCampaign.mockResolvedValue(
 			campaign(

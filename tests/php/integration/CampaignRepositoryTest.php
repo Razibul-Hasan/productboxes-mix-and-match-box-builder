@@ -65,7 +65,7 @@ class CampaignRepositoryTest extends \WP_UnitTestCase {
 	/** Every template makes a config that Config accepts unchanged. */
 	public function test_templates_are_stable_under_sanitize() {
 		$ids = array_column( Templates::all(), 'id' );
-		$this->assertSame( array( 'blank', 'holiday', 'spa', 'snack', 'gift' ), $ids );
+		$this->assertSame( array( 'blank', 'holiday', 'spa', 'snack', 'gift', 'complete' ), $ids );
 		foreach ( $ids as $id ) {
 			$campaign = $this->repo->create_from_template( $id );
 			$this->assertSame( $campaign['config'], Config::sanitize( $campaign['config'] ), $id );

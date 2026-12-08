@@ -212,6 +212,8 @@
 
 .mmbb-root .mmbb-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
+.mmbb-root .mmbb-seg button:disabled { color: var(--ink-subtle); text-decoration: line-through; cursor: not-allowed; }
+
 .mmbb-root .mmbb-seg--sm button { height: 26px; padding: 0 var(--space-2); font-size: 12px; }
 
 .mmbb-root .mmbb-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
@@ -686,6 +688,17 @@
 
   .mmbb-root .mmbb-bar .mmbb-btn { min-width: 0; min-height: calc(var(--space-3) * 4); height: auto; padding: var(--space-2) var(--space-3); font-size: 14px; line-height: 20px; white-space: normal; }
 }
+
+/* ---------- PricePair ---------- */
+.mmbb-root .mmbb-price { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: calc(var(--space-1) * 0.5) var(--space-2); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.mmbb-root .mmbb-price__old { color: var(--ink-subtle); font-size: 14px; line-height: 20px; font-weight: 500; }
+
+.mmbb-root .mmbb-price__now { color: var(--ink); font-size: 18px; line-height: 24px; font-weight: 800; }
+
+.mmbb-root .mmbb-price--lg .mmbb-price__old { font-size: 15px; line-height: 22px; }
+
+.mmbb-root .mmbb-price--lg .mmbb-price__now { font-size: 24px; line-height: 30px; }
 
 /* ---------- Countdown ---------- */
 .mmbb-root .mmbb-countdown { display: inline-flex; align-items: center; gap: var(--space-2); padding: calc(var(--space-1) * 1.5) calc(var(--space-1) * 3) calc(var(--space-1) * 1.5) calc(var(--space-1) * 2.5); border-radius: var(--radius-pill); font-size: 13px; line-height: 18px; font-weight: 600; white-space: nowrap; }

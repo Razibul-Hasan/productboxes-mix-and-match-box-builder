@@ -19,7 +19,7 @@ import { getProducts } from '../api';
 import { useAdmin } from '../context';
 import { useRequest } from '../hooks';
 import { previewTiers, tierLabel } from './fields';
-import { toNumber } from './state';
+import { curatedOf, toNumber } from './state';
 
 const ART = [ 'cookie', 'macaron', 'tea', 'candle', 'chocolate', 'honey' ];
 const TILE_COUNT = 6;
@@ -95,7 +95,20 @@ export default function Preview( { draft, products } ) {
 		);
 		return real.length ? real : sampleProducts();
 	}, [ products, config.box.hide_sold_out ] );
-	const tiles = catalog.slice( 0, TILE_COUNT );
+	// A curated set has one row per parent product; variations of it are options of that row.
+	const tiles =
+		config.type === 'curated'
+			? catalog
+					.filter(
+						( p, index ) =>
+							catalog.findIndex(
+								( q ) =>
+									( q.parent || q.id ) ===
+									( p.parent || p.id )
+							) === index
+					)
+					.slice( 0, TILE_COUNT )
+			: catalog.slice( 0, TILE_COUNT );
 
 	const fixedSizes = config.sizes
 		.map( ( row ) => ( { ...row, qty: toNumber( row.qty ) } ) )
@@ -109,6 +122,9 @@ export default function Preview( { draft, products } ) {
 		capacity = chosenSize;
 	} else if ( config.type === 'bundle' ) {
 		capacity = toNumber( config.bundle.qty );
+	} else if ( config.type === 'curated' ) {
+		// A set is one of each item, so the previewed tiles are its rows.
+		capacity = tiles.length;
 	}
 	capacity = Number.isFinite( capacity ) && capacity > 0 ? capacity : 1;
 
@@ -130,6 +146,10 @@ export default function Preview( { draft, products } ) {
 				...t,
 				value: toNumber( t.value ) || 0,
 			} ) ),
+			curated: {
+				...curatedOf( config ),
+				value: toNumber( curatedOf( config ).value ) || 0,
+			},
 			bundle: {
 				qty: capacity,
 				price: toNumber( config.bundle.price ) || 0,
@@ -143,6 +163,7 @@ export default function Preview( { draft, products } ) {
 		rows,
 		{
 			size: chosenSize,
+			set_size: config.type === 'curated' ? capacity : undefined,
 			gift_wrap: extras.gift_wrap.enabled && wrapped,
 			decimals,
 		}

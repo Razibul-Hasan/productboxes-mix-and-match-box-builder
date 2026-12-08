@@ -81,6 +81,7 @@ function typeLabel( type ) {
 		tiered: __( 'Tiered mix', 'productboxes-mix-and-match-box-builder' ),
 		fixed: __( 'Fixed box', 'productboxes-mix-and-match-box-builder' ),
 		bundle: __( 'Bundle price', 'productboxes-mix-and-match-box-builder' ),
+		curated: __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
 	};
 	return labels[ type ] || type;
 }

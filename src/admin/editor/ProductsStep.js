@@ -15,7 +15,7 @@ import { useMoney } from '../../components';
 import Media from '../../components/Media';
 import { getProducts, getTerms } from '../api';
 import { useDebouncedValue, useRequest, errorMessage } from '../hooks';
-import { moveItem, toNumber } from './state';
+import { curatedOf, moveItem, toNumber } from './state';
 import {
 	HStack,
 	Item,
@@ -86,6 +86,29 @@ function Thumb( { product } ) {
 	);
 }
 
+/**
+ * Change the picked ids. On a curated set, an id that leaves the list also stops
+ * being required, in the same undo step.
+ *
+ * @param {Object}   draft    The draft.
+ * @param {Function} dispatch Editor dispatch.
+ * @param {number[]} next     The new list of ids.
+ */
+function setIds( draft, dispatch, next ) {
+	if ( draft.config.type === 'curated' ) {
+		const { required } = curatedOf( draft.config );
+		const kept = required.filter( ( id ) => next.includes( id ) );
+		if ( kept.length !== required.length ) {
+			dispatch( {
+				type: 'patch',
+				values: { 'products.ids': next, 'curated.required': kept },
+			} );
+			return;
+		}
+	}
+	dispatch( { type: 'set', path: 'products.ids', value: next } );
+}
+
 function ProductPicker( { draft, errors, dispatch, remember, byId } ) {
 	const formatMoney = useMoney();
 	const ids = draft.config.products.ids;
@@ -133,13 +156,14 @@ function ProductPicker( { draft, errors, dispatch, remember, byId } ) {
 	}, [ request.data ] );
 
 	const toggle = ( id ) =>
-		dispatch( {
-			type: 'set',
-			path: 'products.ids',
-			value: ids.includes( id )
+		setIds(
+			draft,
+			dispatch,
+			ids.includes( id )
 				? ids.filter( ( x ) => x !== id )
-				: [ ...ids, id ],
-		} );
+				: [ ...ids, id ]
+		);
+	const isCurated = draft.config.type === 'curated';
 
 	const options = [
 		{
@@ -163,10 +187,15 @@ function ProductPicker( { draft, errors, dispatch, remember, byId } ) {
 			>
 				<VStack spacing={ 4 }>
 					<Text variant="muted">
-						{ __(
-							'Tick what shoppers can put in this box, then set the order under Picked.',
-							'productboxes-mix-and-match-box-builder'
-						) }
+						{ isCurated
+							? __(
+									'Tick the items in the set, then set the order under Picked. Pick several variations of one product to let shoppers choose between them.',
+									'productboxes-mix-and-match-box-builder'
+							  )
+							: __(
+									'Tick what shoppers can put in this box, then set the order under Picked.',
+									'productboxes-mix-and-match-box-builder'
+							  ) }
 					</Text>
 					<ToggleGroupControl
 						label={ __(
@@ -481,11 +510,21 @@ function ChosenList( { draft, dispatch, byId } ) {
 	const { ids, caps } = draft.config.products;
 	const { max_per_product: perProduct, capacity } = draft.config.box;
 	const [ dragging, setDragging ] = useState( -1 );
+	const isCurated = draft.config.type === 'curated';
+	const required = curatedOf( draft.config ).required;
 	const move = ( from, to ) =>
 		dispatch( {
 			type: 'set',
 			path: 'products.ids',
 			value: moveItem( ids, from, to ),
+		} );
+	const setRequired = ( id, on ) =>
+		dispatch( {
+			type: 'set',
+			path: 'curated.required',
+			value: on
+				? [ ...required.filter( ( x ) => x !== id ), id ]
+				: required.filter( ( x ) => x !== id ),
 		} );
 
 	if ( ids.length === 0 ) {
@@ -502,10 +541,15 @@ function ChosenList( { draft, dispatch, byId } ) {
 	return (
 		<VStack spacing={ 3 }>
 			<Text variant="muted">
-				{ __(
-					'Drag to set the order shoppers see, or use the arrows. Set a cap per product.',
-					'productboxes-mix-and-match-box-builder'
-				) }
+				{ isCurated
+					? __(
+							'Drag to set the order shoppers see, or use the arrows. Required items can’t be switched off by shoppers.',
+							'productboxes-mix-and-match-box-builder'
+					  )
+					: __(
+							'Drag to set the order shoppers see, or use the arrows. Set a cap per product.',
+							'productboxes-mix-and-match-box-builder'
+					  ) }
 			</Text>
 			<ItemGroup isBordered isSeparated>
 				{ ids.map( ( id, index ) => {
@@ -596,40 +640,64 @@ function ChosenList( { draft, dispatch, byId } ) {
 											name
 										) }
 										onClick={ () =>
-											dispatch( {
-												type: 'set',
-												path: 'products.ids',
-												value: ids.filter(
-													( x ) => x !== id
-												),
-											} )
+											setIds(
+												draft,
+												dispatch,
+												ids.filter( ( x ) => x !== id )
+											)
 										}
 									/>
 								</HStack>
-								<NumberField
-									label={ __(
-										'Max per box',
-										'productboxes-mix-and-match-box-builder'
-									) }
-									help={ sprintf(
-										/* translators: %s: Product name. */
-										__(
-											'Most %s a shopper can add to one box.',
+								{ isCurated ? (
+									<CheckboxControl
+										label={ __(
+											'Required',
 											'productboxes-mix-and-match-box-builder'
-										),
-										name
-									) }
-									min={ 1 }
-									max={ toNumber( capacity ) || 1 }
-									value={ cap }
-									onChange={ ( value ) =>
-										dispatch( {
-											type: 'set',
-											path: 'products.caps.' + id,
-											value,
-										} )
-									}
-								/>
+										) }
+										aria-label={ sprintf(
+											/* translators: %s: Product name. */
+											__(
+												'Required: %s',
+												'productboxes-mix-and-match-box-builder'
+											),
+											name
+										) }
+										help={ __(
+											'Shoppers can’t switch this item off.',
+											'productboxes-mix-and-match-box-builder'
+										) }
+										checked={ required.includes( id ) }
+										onChange={ ( on ) =>
+											setRequired( id, on )
+										}
+										__nextHasNoMarginBottom
+									/>
+								) : (
+									<NumberField
+										label={ __(
+											'Max per box',
+											'productboxes-mix-and-match-box-builder'
+										) }
+										help={ sprintf(
+											/* translators: %s: Product name. */
+											__(
+												'Most %s a shopper can add to one box.',
+												'productboxes-mix-and-match-box-builder'
+											),
+											name
+										) }
+										min={ 1 }
+										max={ toNumber( capacity ) || 1 }
+										value={ cap }
+										onChange={ ( value ) =>
+											dispatch( {
+												type: 'set',
+												path: 'products.caps.' + id,
+												value,
+											} )
+										}
+									/>
+								) }
 							</VStack>
 						</Item>
 					);
@@ -642,6 +710,7 @@ function ChosenList( { draft, dispatch, byId } ) {
 export default function ProductsStep( { draft, errors, dispatch, catalog } ) {
 	const { products } = draft.config;
 	const source = products.source;
+	const isCurated = draft.config.type === 'curated';
 
 	const pickSource = ( value ) => {
 		if ( value === source ) {
@@ -657,39 +726,69 @@ export default function ProductsStep( { draft, errors, dispatch, catalog } ) {
 
 	return (
 		<VStack spacing={ 4 } className="mmbb-editor__pane">
-			<ToggleGroupControl
-				label={ __(
-					'Choose products by',
-					'productboxes-mix-and-match-box-builder'
-				) }
-				isBlock
-				value={ source }
-				onChange={ pickSource }
-				__nextHasNoMarginBottom
-				__next40pxDefaultSize
-			>
-				<ToggleGroupControlOption
-					value="manual"
-					label={ __(
-						'Pick',
+			{ isCurated ? (
+				<Text variant="muted">
+					{ __(
+						'A curated set uses the products you pick by hand.',
 						'productboxes-mix-and-match-box-builder'
 					) }
-				/>
-				<ToggleGroupControlOption
-					value="category"
+				</Text>
+			) : (
+				<ToggleGroupControl
 					label={ __(
-						'Category',
+						'Choose products by',
 						'productboxes-mix-and-match-box-builder'
 					) }
-				/>
-				<ToggleGroupControlOption
-					value="tag"
-					label={ __(
-						'Tag',
-						'productboxes-mix-and-match-box-builder'
-					) }
-				/>
-			</ToggleGroupControl>
+					isBlock
+					value={ source }
+					onChange={ pickSource }
+					__nextHasNoMarginBottom
+					__next40pxDefaultSize
+				>
+					<ToggleGroupControlOption
+						value="manual"
+						label={ __(
+							'Pick',
+							'productboxes-mix-and-match-box-builder'
+						) }
+					/>
+					<ToggleGroupControlOption
+						value="category"
+						label={ __(
+							'Category',
+							'productboxes-mix-and-match-box-builder'
+						) }
+					/>
+					<ToggleGroupControlOption
+						value="tag"
+						label={ __(
+							'Tag',
+							'productboxes-mix-and-match-box-builder'
+						) }
+					/>
+				</ToggleGroupControl>
+			) }
+			{ isCurated && source !== 'manual' ? (
+				<Notice
+					status="error"
+					isDismissible={ false }
+					actions={ [
+						{
+							label: __(
+								'Pick products by hand',
+								'productboxes-mix-and-match-box-builder'
+							),
+							onClick: () => pickSource( 'manual' ),
+						},
+					] }
+				>
+					{ errors[ 'products.source' ] ||
+						__(
+							'A curated set uses the products you pick by hand.',
+							'productboxes-mix-and-match-box-builder'
+						) }
+				</Notice>
+			) : null }
 			{ source === 'manual' ? (
 				<ProductPicker
 					draft={ draft }
@@ -698,15 +797,16 @@ export default function ProductsStep( { draft, errors, dispatch, catalog } ) {
 					remember={ catalog.remember }
 					byId={ catalog.byId }
 				/>
-			) : (
+			) : null }
+			{ ! isCurated && source !== 'manual' ? (
 				<TermPicker
 					draft={ draft }
 					errors={ errors }
 					dispatch={ dispatch }
 					source={ source }
 				/>
-			) }
-			{ source !== 'manual' ? (
+			) : null }
+			{ ! isCurated && source !== 'manual' ? (
 				<Notice status="info" isDismissible={ false }>
 					{ __(
 						'Products follow your store. New products added to these terms appear in the box on their own.',
@@ -719,13 +819,7 @@ export default function ProductsStep( { draft, errors, dispatch, catalog } ) {
 					<Button
 						variant="tertiary"
 						isDestructive
-						onClick={ () =>
-							dispatch( {
-								type: 'set',
-								path: 'products.ids',
-								value: [],
-							} )
-						}
+						onClick={ () => setIds( draft, dispatch, [] ) }
 					>
 						{ __(
 							'Clear all',
