@@ -1,6 +1,7 @@
 import {
 	canOpenStep,
 	draftRecord,
+	giftNoteOf,
 	editorReducer,
 	HISTORY_LIMIT,
 	initEditor,
@@ -852,5 +853,24 @@ describe( 'schedule time zones', () => {
 		expect( utcToLocalInput( 'nonsense', 'UTC' ) ).toBe( '' );
 		expect( localInputToUtc( '', 'UTC' ) ).toBeNull();
 		expect( localInputToUtc( 'nonsense', 'UTC' ) ).toBeNull();
+	} );
+} );
+
+describe( 'giftNoteOf', () => {
+	it( 'defaults both options off for a config without gift_note', () => {
+		expect( giftNoteOf( {} ) ).toEqual( {
+			names: false,
+			hide_prices: false,
+		} );
+		expect( giftNoteOf( { extras: { gift_message: true } } ) ).toEqual( {
+			names: false,
+			hide_prices: false,
+		} );
+	} );
+
+	it( 'keeps what the config has and fills the rest', () => {
+		expect(
+			giftNoteOf( { extras: { gift_note: { hide_prices: true } } } )
+		).toEqual( { names: false, hide_prices: true } );
 	} );
 } );

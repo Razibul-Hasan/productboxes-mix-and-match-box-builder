@@ -39,4 +39,9 @@ describe( 'editor design defaults', () => {
 			DESIGN_DEFAULTS.spacing.padding.right
 		);
 	} );
+
+	it( 'keeps the one page flow unless the config says steps', () => {
+		expect( normalizeDesign( {} ).flow ).toBe( 'page' );
+		expect( normalizeDesign( { flow: 'steps' } ).flow ).toBe( 'steps' );
+	} );
 } );

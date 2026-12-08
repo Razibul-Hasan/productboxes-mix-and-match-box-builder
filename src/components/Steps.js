@@ -2,7 +2,13 @@ import { isValidElement } from '@wordpress/element';
 import Icon from './Icon';
 import { cx } from './utils';
 
-export default function Steps( { steps = [], current = 0, onStep, compact } ) {
+export default function Steps( {
+	steps = [],
+	current = 0,
+	onStep,
+	canStep,
+	compact,
+} ) {
 	return (
 		<ol className={ cx( 'mmbb-steps', compact && 'mmbb-steps--compact' ) }>
 			{ steps.map( ( s, i ) => {
@@ -20,6 +26,9 @@ export default function Steps( { steps = [], current = 0, onStep, compact } ) {
 					s && typeof s === 'object' && ! isValidElement( s )
 						? s.href
 						: undefined;
+				// A step the shopper can't go to yet is drawn, but not clickable.
+				const clickable =
+					Boolean( onStep ) && ( ! canStep || canStep( i ) );
 				const inner = (
 					<>
 						<span className="mmbb-step__dot">
@@ -47,7 +56,7 @@ export default function Steps( { steps = [], current = 0, onStep, compact } ) {
 								className="mmbb-step__btn"
 								href={ href }
 								onClick={
-									onStep
+									clickable
 										? ( event ) => {
 												// Let the browser handle new-tab clicks.
 												if (
@@ -68,7 +77,7 @@ export default function Steps( { steps = [], current = 0, onStep, compact } ) {
 							>
 								{ inner }
 							</a>
-						) : onStep ? (
+						) : clickable ? (
 							<button
 								type="button"
 								className="mmbb-step__btn"

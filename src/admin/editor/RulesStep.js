@@ -26,7 +26,7 @@ import {
 } from '../components/wp';
 import { NumberField, tierLabel, useOpenOnError } from './fields';
 import GiftProductField from './GiftProductField';
-import { curatedOf, toNumber } from './state';
+import { curatedOf, giftNoteOf, toNumber } from './state';
 
 const MAX_ROWS = 6;
 function moneyPrefix( money ) {
@@ -433,6 +433,7 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 	const { config } = draft;
 	const { box, extras } = config;
 	const isCurated = config.type === 'curated';
+	const giftNote = giftNoteOf( config );
 	const set = ( path, value ) => dispatch( { type: 'set', path, value } );
 	// These panels start closed, but open by themselves when a field in them has a problem.
 	const rulesPanel = useOpenOnError( errors, [ 'box.', 'bundle.' ] );
@@ -712,6 +713,38 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 						) }
 						checked={ extras.gift_message }
 						onChange={ ( on ) => set( 'extras.gift_message', on ) }
+					/>
+					{ extras.gift_message ? (
+						<ToggleControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Ask who it’s to and from',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							help={ __(
+								'Shoppers add To and From names to the card.',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							checked={ giftNote.names }
+							onChange={ ( on ) =>
+								set( 'extras.gift_note.names', on )
+							}
+						/>
+					) : null }
+					<ToggleControl
+						__nextHasNoMarginBottom
+						label={ __(
+							'Offer a packing slip without prices',
+							'productboxes-mix-and-match-box-builder'
+						) }
+						help={ __(
+							'Shoppers can ask for no prices on the packing slip. You’ll see it on the order.',
+							'productboxes-mix-and-match-box-builder'
+						) }
+						checked={ giftNote.hide_prices }
+						onChange={ ( on ) =>
+							set( 'extras.gift_note.hide_prices', on )
+						}
 					/>
 					<ToggleControl
 						__nextHasNoMarginBottom

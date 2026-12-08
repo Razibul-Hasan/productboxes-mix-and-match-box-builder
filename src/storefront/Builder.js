@@ -44,6 +44,7 @@ import {
 	restore,
 	tierReached,
 } from './state';
+import StepFlow from './StepFlow';
 import { loadBox, saveBox } from './storage';
 import { track, analyticsSession } from './track';
 import TemplateRenderer from './templates/TemplateRenderer';
@@ -124,6 +125,8 @@ function BuilderView( { payload, preview, navigate } ) {
 	const nowMs = Date.now() + offset;
 
 	const curated = config.type === 'curated';
+	// The step by step flow. A curated set is one list, so it keeps its own view.
+	const stepsFlow = config.design.flow === 'steps' && ! curated;
 	const capacity = capacityFor( config, state.size );
 	const count = state.items.length;
 	const full = capacity > 0 && count >= capacity;
@@ -305,7 +308,7 @@ function BuilderView( { payload, preview, navigate } ) {
 		}
 		setError( outcome.message );
 		setBusy( false );
-		if ( narrow && showBar ) {
+		if ( narrow && showBar && ! stepsFlow ) {
 			setDrawerOpen( true );
 		}
 	}
@@ -410,6 +413,196 @@ function BuilderView( { payload, preview, navigate } ) {
 	const showSizes = sizes.length > 1;
 	const step = full && ! over ? 2 : 1;
 
+	const overNotice =
+		over > 0 ? (
+			<Notice
+				tone="warning"
+				title={ sprintf(
+					/* translators: 1: Number of items to take out, 2: Box size. */
+					_n(
+						'Remove %1$d item to fit a box of %2$d',
+						'Remove %1$d items to fit a box of %2$d',
+						over,
+						'productboxes-mix-and-match-box-builder'
+					),
+					over,
+					capacity
+				) }
+			>
+				{ __(
+					'Your picks are kept. Take some out, or pick a bigger box.',
+					'productboxes-mix-and-match-box-builder'
+				) }
+			</Notice>
+		) : null;
+
+	const sizeControl = (
+		<>
+			<BoxSizePicker
+				name={ `mmbb-size-${ payload.id }` }
+				layout={ narrow ? 'pills' : 'cards' }
+				value={ state.size }
+				onChange={ ( size ) =>
+					dispatch( {
+						type: 'setSize',
+						size,
+					} )
+				}
+				sizes={ sizes.map( ( row ) => ( {
+					qty: row.qty,
+					tag: sizeTag( row.tag ),
+					price:
+						row.discount_type === 'box_price' && row.value > 0
+							? convert( row.value )
+							: undefined,
+					save:
+						row.discount_type === 'box_price'
+							? undefined
+							: tierLabel( row, formatMoney, convert ),
+				} ) ) }
+			/>
+			<div role="status">{ overNotice }</div>
+		</>
+	);
+
+	const browse = (
+		<>
+			<div className="mmbb-builder__filters">
+				{ categories.length > 1 ? (
+					<Chips
+						label={ __(
+							'Category',
+							'productboxes-mix-and-match-box-builder'
+						) }
+						value={ category }
+						onChange={ setCategory }
+						options={ [
+							{
+								value: 'all',
+								label: __(
+									'All',
+									'productboxes-mix-and-match-box-builder'
+								),
+								count: Object.keys( env.products ).length,
+							},
+							...categories,
+						] }
+					/>
+				) : (
+					<span />
+				) }
+				{ config.design.show_sort !== false && visible.length > 1 ? (
+					<SelectField
+						className="mmbb-builder__sort"
+						aria-label={ __(
+							'Sort products',
+							'productboxes-mix-and-match-box-builder'
+						) }
+						value={ order }
+						onChange={ ( event ) => setOrder( event.target.value ) }
+						options={ [
+							{
+								value: 'default',
+								label: __(
+									'Featured',
+									'productboxes-mix-and-match-box-builder'
+								),
+							},
+							{
+								value: 'price_asc',
+								label: __(
+									'Price: low to high',
+									'productboxes-mix-and-match-box-builder'
+								),
+							},
+							{
+								value: 'price_desc',
+								label: __(
+									'Price: high to low',
+									'productboxes-mix-and-match-box-builder'
+								),
+							},
+							{
+								value: 'name',
+								label: __(
+									'Name',
+									'productboxes-mix-and-match-box-builder'
+								),
+							},
+						] }
+					/>
+				) : null }
+			</div>
+
+			{ visible.length ? (
+				<div className="mmbb-builder__grid">
+					{ visible.map( ( product ) => {
+						const qty = countOf( state.items, product.id );
+						const atLimit = qty >= limitFor( env, product.id );
+						return (
+							<ProductTile
+								key={ product.id }
+								name={ product.name }
+								meta={ product.meta || undefined }
+								price={ product.price }
+								compareAt={
+									config.design.cards?.show_compare_price
+										? product.compare_at || undefined
+										: undefined
+								}
+								image={ product.image || undefined }
+								badge={
+									config.design.cards?.show_sale_badge
+										? product.badge || undefined
+										: undefined
+								}
+								stock={
+									product.stock === null
+										? undefined
+										: product.stock
+								}
+								qty={ qty }
+								boxFull={ full || atLimit }
+								onAdd={ () => {
+									dispatch( {
+										type: 'add',
+										id: product.id,
+									} );
+									track( 'add_item', {
+										tracking: payload.tracking,
+										campaignId: payload.id,
+										productId: product.id,
+									} );
+								} }
+								onChange={ ( next ) => {
+									dispatch( {
+										type: 'setQty',
+										id: product.id,
+										qty: next,
+									} );
+									if ( next > qty && ! full && ! atLimit ) {
+										track( 'add_item', {
+											tracking: payload.tracking,
+											campaignId: payload.id,
+											productId: product.id,
+										} );
+									}
+								} }
+							/>
+						);
+					} ) }
+				</div>
+			) : (
+				<p className="mmbb-builder__empty">
+					{ __(
+						'No products to show right now.',
+						'productboxes-mix-and-match-box-builder'
+					) }
+				</p>
+			) }
+		</>
+	);
+
 	return (
 		<TemplateRenderer
 			template={ template }
@@ -458,7 +651,7 @@ function BuilderView( { payload, preview, navigate } ) {
 					</Notice>
 				) : null }
 
-				{ narrow && showSizes ? (
+				{ narrow && showSizes && ! stepsFlow ? (
 					<Steps
 						compact
 						current={ step }
@@ -500,7 +693,41 @@ function BuilderView( { payload, preview, navigate } ) {
 					</CuratedSet>
 				) : null }
 
-				{ ! curated ? (
+				{ stepsFlow ? (
+					<StepFlow
+						payload={ payload }
+						state={ state }
+						dispatch={ dispatch }
+						template={ template }
+						narrow={ narrow }
+						showPanel={ showPanel }
+						showBar={ showBar }
+						capacity={ capacity }
+						minItems={ minItems }
+						count={ count }
+						over={ over }
+						result={ result }
+						subtotal={ subtotal }
+						total={ total }
+						convert={ convert }
+						boxItems={ boxItems }
+						tiers={ tiers }
+						editing={ editing }
+						preview={ preview }
+						busy={ busy }
+						error={ error }
+						drawerOpen={ drawerOpen }
+						setDrawerOpen={ setDrawerOpen }
+						showSizes={ showSizes }
+						sizeControl={ sizeControl }
+						overNotice={ overNotice }
+						overLabel={ overLabel }
+						browse={ browse }
+						onSubmit={ submit }
+					/>
+				) : null }
+
+				{ ! curated && ! stepsFlow ? (
 					<>
 						<div
 							className={ `mmbb-builder__layout${
@@ -522,61 +749,7 @@ function BuilderView( { payload, preview, navigate } ) {
 												'productboxes-mix-and-match-box-builder'
 											) }
 										</h3>
-										<BoxSizePicker
-											name={ `mmbb-size-${ payload.id }` }
-											layout={
-												narrow ? 'pills' : 'cards'
-											}
-											value={ state.size }
-											onChange={ ( size ) =>
-												dispatch( {
-													type: 'setSize',
-													size,
-												} )
-											}
-											sizes={ sizes.map( ( row ) => ( {
-												qty: row.qty,
-												tag: sizeTag( row.tag ),
-												price:
-													row.discount_type ===
-														'box_price' &&
-													row.value > 0
-														? convert( row.value )
-														: undefined,
-												save:
-													row.discount_type ===
-													'box_price'
-														? undefined
-														: tierLabel(
-																row,
-																formatMoney,
-																convert
-														  ),
-											} ) ) }
-										/>
-										<div role="status">
-											{ over > 0 ? (
-												<Notice
-													tone="warning"
-													title={ sprintf(
-														/* translators: 1: Number of items to take out, 2: Box size. */
-														_n(
-															'Remove %1$d item to fit a box of %2$d',
-															'Remove %1$d items to fit a box of %2$d',
-															over,
-															'productboxes-mix-and-match-box-builder'
-														),
-														over,
-														capacity
-													) }
-												>
-													{ __(
-														'Your picks are kept. Take some out, or pick a bigger box.',
-														'productboxes-mix-and-match-box-builder'
-													) }
-												</Notice>
-											) : null }
-										</div>
+										{ sizeControl }
 										<p className="mmbb-builder__step">
 											{ __(
 												'Step 2',
@@ -592,169 +765,7 @@ function BuilderView( { payload, preview, navigate } ) {
 									</div>
 								) : null }
 
-								<div className="mmbb-builder__filters">
-									{ categories.length > 1 ? (
-										<Chips
-											label={ __(
-												'Category',
-												'productboxes-mix-and-match-box-builder'
-											) }
-											value={ category }
-											onChange={ setCategory }
-											options={ [
-												{
-													value: 'all',
-													label: __(
-														'All',
-														'productboxes-mix-and-match-box-builder'
-													),
-													count: Object.keys(
-														env.products
-													).length,
-												},
-												...categories,
-											] }
-										/>
-									) : (
-										<span />
-									) }
-									{ config.design.show_sort !== false &&
-									visible.length > 1 ? (
-										<SelectField
-											className="mmbb-builder__sort"
-											aria-label={ __(
-												'Sort products',
-												'productboxes-mix-and-match-box-builder'
-											) }
-											value={ order }
-											onChange={ ( event ) =>
-												setOrder( event.target.value )
-											}
-											options={ [
-												{
-													value: 'default',
-													label: __(
-														'Featured',
-														'productboxes-mix-and-match-box-builder'
-													),
-												},
-												{
-													value: 'price_asc',
-													label: __(
-														'Price: low to high',
-														'productboxes-mix-and-match-box-builder'
-													),
-												},
-												{
-													value: 'price_desc',
-													label: __(
-														'Price: high to low',
-														'productboxes-mix-and-match-box-builder'
-													),
-												},
-												{
-													value: 'name',
-													label: __(
-														'Name',
-														'productboxes-mix-and-match-box-builder'
-													),
-												},
-											] }
-										/>
-									) : null }
-								</div>
-
-								{ visible.length ? (
-									<div className="mmbb-builder__grid">
-										{ visible.map( ( product ) => {
-											const qty = countOf(
-												state.items,
-												product.id
-											);
-											const atLimit =
-												qty >=
-												limitFor( env, product.id );
-											return (
-												<ProductTile
-													key={ product.id }
-													name={ product.name }
-													meta={
-														product.meta ||
-														undefined
-													}
-													price={ product.price }
-													compareAt={
-														config.design.cards
-															?.show_compare_price
-															? product.compare_at ||
-															  undefined
-															: undefined
-													}
-													image={
-														product.image ||
-														undefined
-													}
-													badge={
-														config.design.cards
-															?.show_sale_badge
-															? product.badge ||
-															  undefined
-															: undefined
-													}
-													stock={
-														product.stock === null
-															? undefined
-															: product.stock
-													}
-													qty={ qty }
-													boxFull={ full || atLimit }
-													onAdd={ () => {
-														dispatch( {
-															type: 'add',
-															id: product.id,
-														} );
-														track( 'add_item', {
-															tracking:
-																payload.tracking,
-															campaignId:
-																payload.id,
-															productId:
-																product.id,
-														} );
-													} }
-													onChange={ ( next ) => {
-														dispatch( {
-															type: 'setQty',
-															id: product.id,
-															qty: next,
-														} );
-														if (
-															next > qty &&
-															! full &&
-															! atLimit
-														) {
-															track( 'add_item', {
-																tracking:
-																	payload.tracking,
-																campaignId:
-																	payload.id,
-																productId:
-																	product.id,
-															} );
-														}
-													} }
-												/>
-											);
-										} ) }
-									</div>
-								) : (
-									<p className="mmbb-builder__empty">
-										{ __(
-											'No products to show right now.',
-											'productboxes-mix-and-match-box-builder'
-										) }
-									</p>
-								) }
+								{ browse }
 							</div>
 
 							{ showPanel ? (

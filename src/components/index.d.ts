@@ -207,6 +207,9 @@ export interface StepsProps {
 	>;
 	/** Zero-based index of the current step. */ current?: number;
 	/** Makes steps clickable. */ onStep?: ( index: number ) => void;
+	/** Picks which steps are clickable (all when omitted). */ canStep?: (
+		index: number
+	) => boolean;
 	/** Shows only the current label (phones). */ compact?: boolean;
 }
 export declare function Steps( props: StepsProps ): React.ReactElement;

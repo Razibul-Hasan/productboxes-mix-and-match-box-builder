@@ -207,6 +207,7 @@ export function templateFixes( id ) {
 
 export const DESIGN_DEFAULTS = {
 	template: 'spotlight',
+	flow: 'page',
 	sync_theme: false,
 	colors: {
 		accent: '',

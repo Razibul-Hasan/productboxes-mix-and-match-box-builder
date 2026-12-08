@@ -55,10 +55,11 @@ const COLOR_FIELDS = [
 	[ 'savings', 'Savings text' ],
 ];
 
-function DesignToggle( { label, value, onChange, options } ) {
+function DesignToggle( { label, help, value, onChange, options } ) {
 	return (
 		<ToggleGroupControl
 			label={ label }
+			help={ help }
 			isBlock
 			value={ value }
 			onChange={ onChange }
@@ -273,6 +274,36 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 						} ) ) }
 						onChange={ ( value ) => set( 'template', value ) }
 					/>
+					{ draft.config.type !== 'curated' ? (
+						<DesignToggle
+							label={ __(
+								'Shopping flow',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							help={ __(
+								'Step by step shows the box size, items, gift note and review one at a time. Good for gift boxes.',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							value={ design.flow }
+							onChange={ ( value ) => set( 'flow', value ) }
+							options={ [
+								[
+									__(
+										'One page',
+										'productboxes-mix-and-match-box-builder'
+									),
+									'page',
+								],
+								[
+									__(
+										'Step by step',
+										'productboxes-mix-and-match-box-builder'
+									),
+									'steps',
+								],
+							] }
+						/>
+					) : null }
 					<Button variant="secondary" onClick={ resetStyle }>
 						{ __(
 							'Reset style to template defaults',

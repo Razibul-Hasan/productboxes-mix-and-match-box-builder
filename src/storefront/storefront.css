@@ -277,6 +277,249 @@
 	margin-inline: calc(var(--mmbb-pad) * -1);
 }
 
+/* ---------- Step by step flow ---------- */
+.mmbb-root .mmbb-flow {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-5);
+	min-width: 0;
+}
+
+.mmbb-root .mmbb-flow__head .mmbb-builder__step {
+	margin-top: 0;
+}
+
+.mmbb-root .mmbb-flow__head .mmbb-builder__subhead {
+	margin-bottom: 0;
+}
+
+.mmbb-root .mmbb-flow__heading:focus {
+	outline: none;
+}
+
+.mmbb-root .mmbb-flow__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	margin-top: var(--space-2);
+}
+
+.mmbb-root .mmbb-flow__actions:only-child {
+	justify-content: flex-end;
+}
+
+.mmbb-root .mmbb-flow__note,
+.mmbb-root .mmbb-flow__review {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
+	align-items: start;
+	gap: var(--space-8);
+}
+
+.mmbb-root .mmbb-flow__form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	min-width: 0;
+}
+
+.mmbb-root .mmbb-flow__names {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-4);
+}
+
+.mmbb-root .mmbb-flow__preview {
+	position: sticky;
+	top: var(--space-4);
+	min-width: 0;
+}
+
+.mmbb-root .is-narrow .mmbb-flow__note,
+.mmbb-root .is-narrow .mmbb-flow__review {
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-5);
+}
+
+.mmbb-root .is-narrow .mmbb-flow__names {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.mmbb-root .is-narrow .mmbb-flow__preview {
+	position: static;
+}
+
+.mmbb-root .mmbb-flow__items {
+	min-width: 0;
+}
+
+.mmbb-root .mmbb-flow__itemshead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-3);
+	margin-bottom: var(--space-2);
+}
+
+.mmbb-root .mmbb-flow__itemshead h4,
+.mmbb-root .mmbb-flow__summary h3 {
+	margin: 0;
+	color: var(--ink);
+	font-family: var(--font-display);
+	font-size: var(--title-md-font-size);
+	line-height: var(--title-md-line-height);
+	font-weight: var(--title-md-font-weight);
+}
+
+.mmbb-root .mmbb-flow__lines {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mmbb-root .mmbb-flow__lines li {
+	display: grid;
+	grid-template-columns: var(--space-12) minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: var(--space-3);
+	padding: var(--space-3) 0;
+	border-bottom: 1px solid var(--line);
+	color: var(--ink);
+}
+
+.mmbb-root .mmbb-flow__thumb {
+	display: block;
+	width: var(--space-12);
+	height: var(--space-12);
+	overflow: hidden;
+	border-radius: var(--radius-md);
+	background: var(--surface-sunken);
+}
+
+.mmbb-root .mmbb-flow__thumb img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.mmbb-root .mmbb-flow__name {
+	min-width: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.mmbb-root .mmbb-flow__qty {
+	color: var(--ink-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.mmbb-root .mmbb-flow__price {
+	min-width: var(--space-12);
+	font-weight: 600;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.mmbb-root .mmbb-flow__lines li.is-free .mmbb-flow__price {
+	color: var(--max-strong);
+}
+
+.mmbb-root .mmbb-flow__facts {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	margin: 0;
+}
+
+.mmbb-root .mmbb-flow__facts > div {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-3);
+	color: var(--ink-muted);
+	font-size: var(--body-sm-font-size);
+	line-height: var(--body-sm-line-height);
+}
+
+.mmbb-root .mmbb-flow__facts dd {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	margin: 0;
+	color: var(--ink);
+	font-weight: 600;
+	text-align: right;
+	overflow-wrap: anywhere;
+}
+
+.mmbb-root .mmbb-flow__facts .is-message {
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--space-1);
+}
+
+.mmbb-root .mmbb-flow__facts .is-message dd {
+	justify-content: flex-start;
+	font-weight: 500;
+	text-align: left;
+	white-space: pre-wrap;
+}
+
+.mmbb-root .mmbb-flow__total {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-3);
+	padding-top: var(--space-4);
+	border-top: 1px solid var(--line);
+	color: var(--ink);
+	font-weight: 700;
+}
+
+/* ---------- Gift note card ---------- */
+.mmbb-root .mmbb-note {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	min-height: calc(var(--space-12) * 3);
+	padding: var(--space-6);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-xl);
+	background: var(--surface);
+	box-shadow: var(--shadow-card);
+	color: var(--ink);
+	font-family: var(--font-display);
+	font-size: var(--title-md-font-size);
+	line-height: var(--title-md-line-height);
+	overflow-wrap: anywhere;
+}
+
+.mmbb-root .mmbb-note p {
+	margin: 0;
+}
+
+.mmbb-root .mmbb-note__text {
+	white-space: pre-wrap;
+}
+
+.mmbb-root .mmbb-note__from {
+	margin-top: auto;
+	text-align: right;
+}
+
+.mmbb-root .mmbb-note__empty {
+	margin: auto;
+	color: var(--ink-muted);
+	font-family: var(--font-sans);
+	font-size: var(--body-sm-font-size);
+	text-align: center;
+}
+
 /* ---------- Toast ---------- */
 .mmbb-root .mmbb-builder__toast {
 	position: fixed;

@@ -183,6 +183,12 @@ const nameField = async () => {
 	}
 	return screen.findByLabelText( 'Campaign name' );
 };
+// Picks a button of a segmented control. Its tooltip updates state a moment later.
+const chooseOption = ( name ) =>
+	act( async () => {
+		fireEvent.click( screen.getByRole( 'radio', { name } ) );
+	} );
+
 const PREVIEW_ORIGIN = 'http://localhost';
 
 function frame( container ) {
@@ -491,6 +497,60 @@ describe( 'box editor', () => {
 				} )
 			).toBeNull()
 		);
+	} );
+
+	it( 'writes the shopping flow to the design, and hides it for a curated set', async () => {
+		open( 'design' );
+		await nameField();
+		await chooseOption( 'Template' );
+		expect( screen.getByText( 'Shopping flow' ) ).toBeTruthy();
+		expect(
+			screen.getByText(
+				'Step by step shows the box size, items, gift note and review one at a time. Good for gift boxes.'
+			)
+		).toBeTruthy();
+		await chooseOption( 'Step by step' );
+		await chooseOption( 'Content' );
+		await screen.findByLabelText( 'Campaign name' );
+		await chooseOption( 'Template' );
+		expect(
+			screen.getByRole( 'radio', { name: 'Step by step' } ).checked
+		).toBe( true );
+	} );
+
+	it( 'has no shopping flow choice for a curated set', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, curatedConfig() ) );
+		open( 'design' );
+		await nameField();
+		await chooseOption( 'Template' );
+		expect(
+			screen.getByText( 'Reset style to template defaults' )
+		).toBeTruthy();
+		expect( screen.queryByText( 'Shopping flow' ) ).toBeNull();
+	} );
+
+	it( 'asks for gift note names only with the gift message, and offers no-prices on its own', async () => {
+		open( 'rules' );
+		const names = 'Ask who it’s to and from';
+		const prices = 'Offer a packing slip without prices';
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Extras' } )
+		);
+		await screen.findByText( 'Gift wrap' );
+		expect( screen.queryByLabelText( names ) ).toBeNull();
+		expect( screen.getByLabelText( prices ).checked ).toBe( false );
+
+		fireEvent.click( screen.getByLabelText( prices ) );
+		expect( screen.getByLabelText( prices ).checked ).toBe( true );
+
+		fireEvent.click( screen.getByLabelText( 'Gift message' ) );
+		const toggle = screen.getByLabelText( names );
+		expect( toggle.checked ).toBe( false );
+		expect(
+			screen.getByText( 'Shoppers add To and From names to the card.' )
+		).toBeTruthy();
+		fireEvent.click( toggle );
+		expect( screen.getByLabelText( names ).checked ).toBe( true );
 	} );
 
 	it( 'publishes to an existing page and shows success in the dialog', async () => {

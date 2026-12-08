@@ -129,12 +129,17 @@ final class Templates {
 					),
 					'extras' => array(
 						'gift_message' => true,
+						'gift_note'    => array(
+							'names'       => true,
+							'hide_prices' => true,
+						),
 						'gift_wrap'    => array(
 							'enabled' => true,
 							'fee'     => 3,
 						),
 					),
 					'design' => array(
+						'flow'     => 'steps',
 						'headline' => __( 'Build a gift box', 'productboxes-mix-and-match-box-builder' ),
 					),
 				),

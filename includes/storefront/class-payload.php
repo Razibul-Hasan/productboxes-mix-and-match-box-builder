@@ -581,8 +581,11 @@ final class Payload {
 			'items' => $items,
 			'size'  => isset( $box['size'] ) ? (int) $box['size'] : 0,
 			'gift'  => array(
-				'enabled' => ! empty( $gift['enabled'] ),
-				'message' => isset( $gift['message'] ) ? (string) $gift['message'] : '',
+				'enabled'     => ! empty( $gift['enabled'] ),
+				'message'     => isset( $gift['message'] ) ? (string) $gift['message'] : '',
+				'to'          => isset( $gift['to'] ) ? (string) $gift['to'] : '',
+				'from'        => isset( $gift['from'] ) ? (string) $gift['from'] : '',
+				'hide_prices' => ! empty( $gift['hide_prices'] ),
 			),
 		);
 	}

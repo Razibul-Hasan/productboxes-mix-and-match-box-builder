@@ -52,6 +52,19 @@ export function curatedOf( config ) {
 	return { ...CURATED_DEFAULTS, ...( config.curated || {} ) };
 }
 
+/** What the gift note options start with; the server's default for older configs. */
+export const GIFT_NOTE_DEFAULTS = { names: false, hide_prices: false };
+
+/**
+ * The gift note options of a config, with defaults for anything missing.
+ *
+ * @param {Object} config Campaign config.
+ * @return {{names: boolean, hide_prices: boolean}} Gift note options.
+ */
+export function giftNoteOf( config ) {
+	return { ...GIFT_NOTE_DEFAULTS, ...( config.extras?.gift_note || {} ) };
+}
+
 /**
  * Set a value deep inside an object without changing the original. Numeric path
  * parts index arrays; every other part is an object key.
