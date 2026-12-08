@@ -711,6 +711,131 @@ class CartBoxTest extends \WP_UnitTestCase {
 		$this->assertEqualsWithDelta( 0.02, (float) WC()->cart->get_cart_contents_total(), 0.0001 );
 	}
 
+	/**
+	 * Turn the test campaign into a curated set of the three cookies.
+	 *
+	 * @param array $curated  Curated section overrides.
+	 * @param int[] $extra_ids More product ids for the list.
+	 */
+	private function make_curated( array $curated = array(), array $extra_ids = array() ) {
+		$this->repo->save(
+			$this->campaign['id'],
+			array(
+				'type'     => 'curated',
+				'curated'  => array_merge(
+					array(
+						'discount_type' => 'percent',
+						'value'         => 10,
+					),
+					$curated
+				),
+				'products' => array(
+					'ids' => array_merge(
+						array(
+							$this->products[1]->get_id(),
+							$this->products[2]->get_id(),
+							$this->products[3]->get_id(),
+						),
+						$extra_ids
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * One pick of each given cookie.
+	 *
+	 * @param int[] $which Cookie numbers.
+	 * @return array[]
+	 */
+	private function cookies( array $which ) {
+		$picks = array();
+		foreach ( $which as $i ) {
+			$picks[] = array(
+				'product_id' => $this->products[ $i ]->get_id(),
+				'qty'        => 1,
+			);
+		}
+		return $picks;
+	}
+
+	/** The full curated set gets its discount; a partial set is sold at full price. */
+	public function test_a_curated_set_discounts_only_the_full_set() {
+		$this->make_curated();
+
+		$this->assertTrue( $this->add( array( 'items' => $this->cookies( array( 1, 2, 3 ) ) ) )['success'] );
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 27.0, (float) WC()->cart->get_cart_contents_total(), 0.001 );
+		WC()->cart->empty_cart();
+
+		$this->assertTrue( $this->add( array( 'items' => $this->cookies( array( 1, 3 ) ) ) )['success'] );
+		WC()->cart->calculate_totals();
+		$this->assertEqualsWithDelta( 20.0, (float) WC()->cart->get_cart_contents_total(), 0.001 );
+		$this->assertNull( $this->box_line()['mmbb_box']['quote']['tier'] );
+	}
+
+	/** A curated set refuses a missing required item and repeats. */
+	public function test_a_curated_set_checks_required_items_and_repeats() {
+		$this->make_curated( array( 'required' => array( $this->products[2]->get_id() ) ) );
+
+		$result = $this->add( array( 'items' => $this->cookies( array( 1, 3 ) ) ) );
+		$this->assertFalse( $result['success'] );
+		$this->assertSame( 'missing_required', $result['data']['code'] );
+
+		$twice = $this->add(
+			array(
+				'items' => array(
+					array(
+						'product_id' => $this->products[2]->get_id(),
+						'qty'        => 2,
+					),
+				),
+			)
+		);
+		$this->assertFalse( $twice['success'] );
+		$this->assertSame( 'duplicate', $twice['data']['code'] );
+		$this->assertCount( 0, WC()->cart->get_cart() );
+	}
+
+	/** Options of one product make one row of the set: one of them completes it. */
+	public function test_a_curated_set_takes_one_option_per_product() {
+		$parent = new WC_Product_Variable();
+		$parent->set_name( 'Candle' );
+		$parent->save();
+		$ids = array();
+		foreach ( array( '10', '20' ) as $price ) {
+			$variation = new WC_Product_Variation();
+			$variation->set_parent_id( $parent->get_id() );
+			$variation->set_regular_price( $price );
+			$variation->save();
+			$ids[] = $variation->get_id();
+		}
+		$this->make_curated( array(), $ids );
+
+		$picks   = $this->cookies( array( 1, 2, 3 ) );
+		$picks[] = array(
+			'product_id'   => $parent->get_id(),
+			'variation_id' => $ids[1],
+			'qty'          => 1,
+		);
+		$this->assertTrue( $this->add( array( 'items' => $picks ) )['success'] );
+		WC()->cart->calculate_totals();
+		// 10 + 10 + 10 + 20 = 50, less 10% for the full set of 4 rows.
+		$this->assertEqualsWithDelta( 45.0, (float) WC()->cart->get_cart_contents_total(), 0.001 );
+		WC()->cart->empty_cart();
+
+		$both   = $picks;
+		$both[] = array(
+			'product_id'   => $parent->get_id(),
+			'variation_id' => $ids[0],
+			'qty'          => 1,
+		);
+		$result = $this->add( array( 'items' => $both ) );
+		$this->assertFalse( $result['success'] );
+		$this->assertSame( 'duplicate', $result['data']['code'] );
+	}
+
 	/** Sibling variations must not each claim all of their parent's shared stock. */
 	public function test_variations_share_their_parents_stock_limit() {
 		$parent = new \WC_Product_Variable();

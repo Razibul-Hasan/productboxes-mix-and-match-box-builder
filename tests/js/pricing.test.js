@@ -7,6 +7,7 @@ describe( 'shared pricing engine', () => {
 		const types = new Set( fixtures.cases.map( ( c ) => c.config.type ) );
 		expect( [ ...types ].sort() ).toEqual( [
 			'bundle',
+			'curated',
 			'fixed',
 			'tiered',
 		] );

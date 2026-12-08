@@ -54,6 +54,10 @@ final class Box_Text {
 				'message' => __( 'Choose one of the box sizes.', 'productboxes-mix-and-match-box-builder' ),
 				'status'  => 400,
 			),
+			'missing_required'     => array(
+				'message' => __( 'This set needs every item marked as required.', 'productboxes-mix-and-match-box-builder' ),
+				'status'  => 400,
+			),
 			'wrong_count'          => array(
 				'message' => __( 'Fill every slot in the box.', 'productboxes-mix-and-match-box-builder' ),
 				'status'  => 400,

@@ -224,6 +224,62 @@
 			"items": [ { "product_id": 1, "variation_id": 0, "qty": 2, "unit_price_minor": 900 } ],
 			"options": {},
 			"expected": { "valid": false, "errors": [ "wrong_count" ], "count": 2, "subtotal": 1800, "discount": 0, "fee": 0, "total": 1800, "tier": null, "next": null }
+		},
+		{
+			"name": "curated: the full set gets the percent discount",
+			"config": { "type": "curated", "curated": { "discount_type": "percent", "value": 10, "required": [] } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1799 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1299 }, { "product_id": 3, "variation_id": 31, "qty": 1, "unit_price_minor": 800 } ],
+			"options": { "set_size": 3 },
+			"expected": { "valid": true, "errors": [], "fee": 0, "tier": { "qty": 3, "discount_type": "percent", "value": 10 }, "next": null, "count": 3, "subtotal": 3898, "discount": 390, "total": 3508 }
+		},
+		{
+			"name": "curated: a partial set is valid at full price and names what is missing",
+			"config": { "type": "curated", "curated": { "discount_type": "percent", "value": 10, "required": [] } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1799 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1299 } ],
+			"options": { "set_size": 3 },
+			"expected": { "valid": true, "errors": [], "fee": 0, "tier": null, "next": { "qty": 3, "needed": 1, "discount_type": "percent", "value": 10 }, "count": 2, "subtotal": 3098, "discount": 0, "total": 3098 }
+		},
+		{
+			"name": "curated: fixed amount off the full set",
+			"config": { "type": "curated", "curated": { "discount_type": "fixed_amount", "value": 5, "required": [] } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1000 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1000 } ],
+			"options": { "set_size": 2 },
+			"expected": { "valid": true, "errors": [], "fee": 0, "tier": { "qty": 2, "discount_type": "fixed_amount", "value": 5 }, "next": null, "count": 2, "subtotal": 2000, "discount": 500, "total": 1500 }
+		},
+		{
+			"name": "curated: a set price for the full set",
+			"config": { "type": "curated", "curated": { "discount_type": "box_price", "value": 25, "required": [] } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1500 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1500 } ],
+			"options": { "set_size": 2 },
+			"expected": { "valid": true, "errors": [], "fee": 0, "tier": { "qty": 2, "discount_type": "box_price", "value": 25 }, "next": null, "count": 2, "subtotal": 3000, "discount": 500, "total": 2500 }
+		},
+		{
+			"name": "curated: an empty set is refused",
+			"config": { "type": "curated", "curated": { "discount_type": "percent", "value": 10, "required": [] } },
+			"items": [],
+			"options": { "set_size": 3 },
+			"expected": { "valid": false, "errors": [ "empty" ], "fee": 0, "tier": null, "next": null, "count": 0, "subtotal": 0, "discount": 0, "total": 0 }
+		},
+		{
+			"name": "curated: more items than the set holds are refused",
+			"config": { "type": "curated", "curated": { "discount_type": "percent", "value": 10, "required": [] } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 500 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 500 }, { "product_id": 3, "variation_id": 0, "qty": 1, "unit_price_minor": 500 }, { "product_id": 4, "variation_id": 0, "qty": 1, "unit_price_minor": 500 } ],
+			"options": { "set_size": 3 },
+			"expected": { "valid": false, "errors": [ "over_capacity" ], "fee": 0, "tier": null, "next": null, "count": 4, "subtotal": 2000, "discount": 0, "total": 2000 }
+		},
+		{
+			"name": "curated: a set with no size is refused",
+			"config": { "type": "curated", "curated": { "discount_type": "percent", "value": 10, "required": [] } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 500 } ],
+			"options": {},
+			"expected": { "valid": false, "errors": [ "invalid_size" ], "fee": 0, "tier": null, "next": null, "count": 1, "subtotal": 500, "discount": 0, "total": 500 }
+		},
+		{
+			"name": "curated: gift wrap is added to a partial set",
+			"config": { "type": "curated", "curated": { "discount_type": "percent", "value": 10, "required": [] }, "extras": { "gift_wrap": { "enabled": true, "fee": 2 } } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1000 } ],
+			"options": { "set_size": 2, "gift_wrap": true },
+			"expected": { "valid": true, "errors": [], "fee": 200, "tier": null, "next": { "qty": 2, "needed": 1, "discount_type": "percent", "value": 10 }, "count": 1, "subtotal": 1000, "discount": 0, "total": 1200 }
 		}
 	]
 }

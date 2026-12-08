@@ -133,6 +133,7 @@ final class Payload {
 				'tiers'    => $config['tiers'],
 				'sizes'    => $config['sizes'],
 				'bundle'   => $config['bundle'],
+				'curated'  => self::curated( $config ),
 				'extras'   => $config['extras'],
 				'design'   => $design,
 				'caps'     => (object) $config['products']['caps'],
@@ -142,6 +143,33 @@ final class Payload {
 					'countdown_end'  => $config['schedule']['countdown_end'],
 				),
 			)
+		);
+	}
+
+	/**
+	 * A curated set's public rules. The set size comes from the same rows the cart
+	 * checks, so the storefront never shows a discount the cart won't give.
+	 *
+	 * @param array $config Campaign config.
+	 * @return array { discount_type, value, required: int[] parent ids, set_size }.
+	 */
+	private static function curated( array $config ) {
+		$curated = $config['curated'];
+		if ( 'curated' !== $config['type'] ) {
+			return array_merge(
+				$curated,
+				array(
+					'required' => array(),
+					'set_size' => 0,
+				)
+			);
+		}
+		$rows = Box_Resolver::curated_rows( $config );
+		return array(
+			'discount_type' => $curated['discount_type'],
+			'value'         => $curated['value'],
+			'required'      => Box_Resolver::curated_required( $config, $rows ),
+			'set_size'      => count( $rows ),
 		);
 	}
 

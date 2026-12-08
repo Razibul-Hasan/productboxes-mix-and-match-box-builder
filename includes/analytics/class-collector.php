@@ -138,6 +138,8 @@ final class Collector {
 			$qty     = isset( $event['qty'] ) ? absint( $event['qty'] ) : 0;
 			if ( 'bundle' === $campaign['config']['type'] ) {
 				$tiers = array( $campaign['config']['bundle']['qty'] );
+			} elseif ( 'curated' === $campaign['config']['type'] ) {
+				$tiers = range( 1, max( 1, count( $campaign['config']['products']['ids'] ) ) );
 			} else {
 				$tiers = array_column( 'fixed' === $campaign['config']['type'] ? $campaign['config']['sizes'] : $campaign['config']['tiers'], 'qty' );
 			}

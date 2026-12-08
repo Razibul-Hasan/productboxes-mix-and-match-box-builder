@@ -124,6 +124,31 @@ export function quote( config, items, options = {} ) {
 				value: bundle.price || 0,
 			};
 		}
+	} else if ( type === 'curated' ) {
+		// One row per set item; the discount needs every item. A partial set is sold at full price.
+		const setSize = Math.trunc( options.set_size || 0 );
+		const curated = config.curated || {};
+		const full = {
+			qty: setSize,
+			discount_type: curated.discount_type || 'percent',
+			value: curated.value || 0,
+		};
+		if ( setSize < 1 ) {
+			errors.push( 'invalid_size' );
+		} else if ( count === 0 ) {
+			errors.push( 'empty' );
+		} else if ( count > setSize ) {
+			errors.push( 'over_capacity' );
+		} else if ( count === setSize ) {
+			tier = full;
+		} else {
+			next = {
+				qty: setSize,
+				needed: setSize - count,
+				discount_type: full.discount_type,
+				value: full.value,
+			};
+		}
 	} else {
 		const box = config.box || {};
 		const capacity = box.capacity === undefined ? 12 : box.capacity;

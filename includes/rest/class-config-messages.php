@@ -45,6 +45,10 @@ final class Config_Messages {
 				return __( 'Add at least one box size.', 'productboxes-mix-and-match-box-builder' );
 			case 'price_required':
 				return __( 'Set a bundle price above zero.', 'productboxes-mix-and-match-box-builder' );
+			case 'discount_required':
+				return __( 'Set a discount above zero for the full set.', 'productboxes-mix-and-match-box-builder' );
+			case 'curated_manual_only':
+				return __( 'A curated set uses the products you pick by hand.', 'productboxes-mix-and-match-box-builder' );
 			case 'qty_not_ascending':
 				return __( 'Each tier needs more items than the one before it.', 'productboxes-mix-and-match-box-builder' );
 			case 'qty_over_capacity':

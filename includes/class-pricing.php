@@ -64,6 +64,31 @@ final class Pricing {
 					'value'         => isset( $bundle['price'] ) ? $bundle['price'] : 0,
 				);
 			}
+		} elseif ( 'curated' === $type ) {
+			// One row per set item; the discount needs every item. A partial set is sold at full price.
+			$set_size = isset( $options['set_size'] ) ? (int) $options['set_size'] : 0;
+			$curated  = isset( $config['curated'] ) ? $config['curated'] : array();
+			$full     = array(
+				'qty'           => $set_size,
+				'discount_type' => isset( $curated['discount_type'] ) ? $curated['discount_type'] : 'percent',
+				'value'         => isset( $curated['value'] ) ? $curated['value'] : 0,
+			);
+			if ( $set_size < 1 ) {
+				$errors[] = 'invalid_size';
+			} elseif ( 0 === $count ) {
+				$errors[] = 'empty';
+			} elseif ( $count > $set_size ) {
+				$errors[] = 'over_capacity';
+			} elseif ( $count === $set_size ) {
+				$tier = $full;
+			} else {
+				$next = array(
+					'qty'           => $set_size,
+					'needed'        => $set_size - $count,
+					'discount_type' => $full['discount_type'],
+					'value'         => $full['value'],
+				);
+			}
 		} else {
 			$box      = isset( $config['box'] ) ? $config['box'] : array();
 			$capacity = isset( $box['capacity'] ) ? (int) $box['capacity'] : 12;

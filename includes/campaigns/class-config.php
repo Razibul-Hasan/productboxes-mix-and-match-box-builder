@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * Money values (fixed amounts, box prices, fees) are store-currency numbers.
  */
 final class Config {
-	const TYPES            = array( 'tiered', 'fixed', 'bundle' );
+	const TYPES            = array( 'tiered', 'fixed', 'bundle', 'curated' );
 	const DISCOUNT_TYPES   = array( 'percent', 'fixed_amount', 'box_price' );
 	const SIZE_TAGS        = array( '', 'popular', 'best_value' );
 	const SOURCES          = array( 'manual', 'category', 'tag' );
@@ -69,6 +69,12 @@ final class Config {
 			'bundle'               => array(
 				'qty'   => 3,
 				'price' => 0,
+			),
+			// Curated set: the discount for taking every item, and the items that can't be switched off.
+			'curated'              => array(
+				'discount_type' => 'percent',
+				'value'         => 10,
+				'required'      => array(),
 			),
 			'products'             => array(
 				'source'   => 'manual',
@@ -234,6 +240,7 @@ final class Config {
 		);
 
 		$out['products']  = self::sanitize_products( self::section( $input, 'products' ), $base['products'], $capacity );
+		$out['curated']   = self::sanitize_curated( self::section( $input, 'curated' ), $base['curated'], $out['products']['ids'] );
 		$out['schedule']  = self::sanitize_schedule( self::section( $input, 'schedule' ), $base['schedule'] );
 		$out['extras']    = self::sanitize_extras( self::section( $input, 'extras' ), $base['extras'], $capacity );
 		$out['design']    = self::sanitize_design( self::section( $input, 'design' ), $base['design'] );
@@ -281,13 +288,20 @@ final class Config {
 			if ( empty( $config['sizes'] ) ) {
 				$add( 'sizes', 'sizes_required' );
 			}
+		} elseif ( 'curated' === $config['type'] ) {
+			if ( $config['curated']['value'] <= 0 ) {
+				$add( 'curated.value', 'discount_required' );
+			}
+			if ( 'manual' !== $config['products']['source'] ) {
+				$add( 'products.source', 'curated_manual_only' );
+			}
 		} elseif ( $config['bundle']['price'] <= 0 ) {
 			$add( 'bundle.price', 'price_required' );
 		}
 
 		$steps = 'fixed' === $config['type'] ? $config['sizes'] : $config['tiers'];
 		$path  = 'fixed' === $config['type'] ? 'sizes' : 'tiers';
-		if ( 'bundle' !== $config['type'] ) {
+		if ( in_array( $config['type'], array( 'tiered', 'fixed' ), true ) ) {
 			$seen = 0;
 			foreach ( $steps as $index => $step ) {
 				if ( $step['qty'] <= $seen ) {
@@ -343,6 +357,10 @@ final class Config {
 		if ( 'tiered' === $config['type'] ) {
 			return (int) $config['box']['min_items'];
 		}
+		if ( 'curated' === $config['type'] ) {
+			// A set is at least two items; each is taken once.
+			return 2;
+		}
 		return (int) $config['bundle']['qty'];
 	}
 
@@ -355,6 +373,9 @@ final class Config {
 	 */
 	private static function reachable_items( array $config ) {
 		$count = count( array_unique( array_map( 'intval', $config['products']['ids'] ) ) );
+		if ( 'curated' === $config['type'] ) {
+			return $count;
+		}
 		return $config['box']['allow_duplicates'] ? $count * max( 1, (int) $config['box']['max_per_product'] ) : $count;
 	}
 
@@ -453,6 +474,25 @@ final class Config {
 			'term_ids' => self::id_list( self::pick( $in, 'term_ids', $base['term_ids'] ), self::MAX_TERMS ),
 			'order'    => self::enum( self::pick( $in, 'order', $base['order'] ), self::ORDERS, $base['order'] ),
 			'caps'     => array_slice( $caps, 0, self::MAX_PRODUCTS, true ),
+		);
+	}
+
+	/**
+	 * Sanitize the curated set's discount and required items. Required ids must be in the product list.
+	 *
+	 * @param array $in   Input section.
+	 * @param array $base Base section.
+	 * @param int[] $ids  Sanitized product ids.
+	 * @return array
+	 */
+	private static function sanitize_curated( array $in, array $base, array $ids ) {
+		$type     = self::enum( self::pick( $in, 'discount_type', $base['discount_type'] ), self::DISCOUNT_TYPES, $base['discount_type'] );
+		$value    = self::pick( $in, 'value', $base['value'] );
+		$required = self::id_list( self::pick( $in, 'required', $base['required'] ), self::MAX_PRODUCTS );
+		return array(
+			'discount_type' => $type,
+			'value'         => 'percent' === $type ? self::clamp_float( $value, 0, self::MAX_PERCENT ) : self::money( $value ),
+			'required'      => array_values( array_intersect( $required, $ids ) ),
 		);
 	}
 

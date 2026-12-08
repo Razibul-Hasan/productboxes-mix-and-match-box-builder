@@ -61,6 +61,6 @@ class PricingTest extends TestCase {
 		}
 		$types = array_keys( $types );
 		sort( $types );
-		$this->assertSame( array( 'bundle', 'fixed', 'tiered' ), $types );
+		$this->assertSame( array( 'bundle', 'curated', 'fixed', 'tiered' ), $types );
 	}
 }

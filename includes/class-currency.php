@@ -81,6 +81,14 @@ final class Currency {
 			}
 		}
 
+		if ( isset( $config['curated']['value'], $config['curated']['discount_type'] ) ) {
+			if ( 'fixed_amount' === $config['curated']['discount_type'] ) {
+				$config['curated']['value'] = call_user_func( $callback, $config['curated']['value'], self::DISCOUNT );
+			} elseif ( 'box_price' === $config['curated']['discount_type'] ) {
+				$config['curated']['value'] = call_user_func( $callback, $config['curated']['value'], self::PRICE );
+			}
+		}
+
 		if ( isset( $config['bundle']['price'] ) ) {
 			$config['bundle']['price'] = call_user_func( $callback, $config['bundle']['price'], self::PRICE );
 		}

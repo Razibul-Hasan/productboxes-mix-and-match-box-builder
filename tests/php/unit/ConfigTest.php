@@ -532,6 +532,92 @@ class ConfigTest extends TestCase {
 		$this->assertSame( array(), Config::validate( Config::sanitize( $input ) ), 'Category lists are not counted.' );
 	}
 
+	/** A curated set keeps its discount and only required ids that are in the product list. */
+	public function test_curated_set() {
+		$this->assertSame(
+			array(
+				'discount_type' => 'percent',
+				'value'         => 10,
+				'required'      => array(),
+			),
+			Config::sanitize( array() )['curated'],
+			'A stored config without a curated block gets the default.'
+		);
+
+		$config = Config::sanitize(
+			array(
+				'type'     => 'curated',
+				'products' => array( 'ids' => array( 11, 12, 13 ) ),
+				'curated'  => array(
+					'discount_type' => 'percent',
+					'value'         => 150,
+					'required'      => array( 12, 99, 'x', 12 ),
+				),
+			)
+		);
+		$this->assertSame( 'curated', $config['type'] );
+		$this->assertSame( 90.0, (float) $config['curated']['value'], 'Percent is capped.' );
+		$this->assertSame( array( 12 ), $config['curated']['required'] );
+		$this->assertSame( array(), Config::validate( $config ) );
+		$this->assertSame( $config, Config::sanitize( $config ) );
+
+		$money = Config::sanitize(
+			array(
+				'curated' => array(
+					'discount_type' => 'box_price',
+					'value'         => '24.50',
+				),
+			)
+		);
+		$this->assertSame( 'box_price', $money['curated']['discount_type'] );
+		$this->assertEquals( 24.5, $money['curated']['value'] );
+	}
+
+	/** A curated set needs a discount, hand-picked products and at least two items. */
+	public function test_validate_curated() {
+		$codes = static function ( $input ) {
+			return array_column( Config::validate( Config::sanitize( $input ) ), 'code' );
+		};
+		$base  = array(
+			'type'     => 'curated',
+			'products' => array( 'ids' => array( 1, 2 ) ),
+		);
+		$this->assertSame( array(), $codes( $base ) );
+
+		$this->assertSame( array( 'discount_required' ), $codes( $base + array( 'curated' => array( 'value' => 0 ) ) ) );
+
+		$one             = $base;
+		$one['products'] = array( 'ids' => array( 1 ) );
+		$this->assertSame( array( 'not_enough_products' ), $codes( $one ) );
+
+		$none             = $base;
+		$none['products'] = array( 'ids' => array() );
+		$this->assertSame( array( 'products_required' ), $codes( $none ) );
+
+		$terms             = $base;
+		$terms['products'] = array(
+			'source'   => 'category',
+			'term_ids' => array( 4 ),
+		);
+		$this->assertSame( array( 'curated_manual_only' ), $codes( $terms ) );
+
+		// Tiers left over from another type are not checked for a curated set.
+		$this->assertSame(
+			array(),
+			$codes(
+				$base + array(
+					'tiers' => array(
+						array(
+							'qty'           => 3,
+							'discount_type' => 'percent',
+							'value'         => 10,
+						),
+					),
+				)
+			)
+		);
+	}
+
 	/** Each type has its own required parts. */
 	public function test_validate_per_type() {
 		$fixed = Config::sanitize(

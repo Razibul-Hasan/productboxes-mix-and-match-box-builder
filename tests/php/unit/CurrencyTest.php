@@ -100,4 +100,32 @@ final class CurrencyTest extends TestCase {
 		);
 		$this->assertSame( array( 'type' => 'fixed' ), $out );
 	}
+
+	/** A curated set's money discount is converted; a percent is not. */
+	public function test_curated_amounts() {
+		$double = static function ( $amount ) {
+			return $amount * 2;
+		};
+		$money  = Currency::map_amounts(
+			array(
+				'curated' => array(
+					'discount_type' => 'box_price',
+					'value'         => 25,
+				),
+			),
+			$double
+		);
+		$this->assertSame( 50, $money['curated']['value'] );
+
+		$percent = Currency::map_amounts(
+			array(
+				'curated' => array(
+					'discount_type' => 'percent',
+					'value'         => 10,
+				),
+			),
+			$double
+		);
+		$this->assertSame( 10, $percent['curated']['value'] );
+	}
 }

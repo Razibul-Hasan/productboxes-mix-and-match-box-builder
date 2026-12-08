@@ -196,4 +196,29 @@ class BoxRulesTest extends TestCase {
 		);
 		$this->assertSame( 'over_capacity', Box_Rules::check( $config, $rows ) );
 	}
+
+	/** A curated set takes each item once and one option of each product. */
+	public function test_a_curated_set_takes_each_item_once() {
+		$config = $this->config(
+			array(),
+			array(),
+			array(
+				'type'     => 'curated',
+				'products' => array( 'ids' => array( 1, 21, 22, 3 ) ),
+			)
+		);
+		$row    = static function ( $product_id, $variation_id = 0, $qty = 1 ) {
+			return array(
+				'product_id'   => $product_id,
+				'variation_id' => $variation_id,
+				'qty'          => $qty,
+			);
+		};
+
+		$this->assertNull( Box_Rules::check( $config, array( $row( 1 ), $row( 2, 21 ), $row( 3 ) ) ) );
+		$this->assertNull( Box_Rules::check( $config, array( $row( 2, 22 ) ) ), 'A partial set passes.' );
+		$this->assertSame( 'duplicate', Box_Rules::check( $config, array( $row( 1, 0, 2 ) ) ) );
+		$this->assertSame( 'duplicate', Box_Rules::check( $config, array( $row( 2, 21 ), $row( 2, 22 ) ) ), 'Two options of one product.' );
+		$this->assertSame( 'over_capacity', Box_Rules::check( $config, array( $row( 1 ), $row( 2, 21 ), $row( 3 ), $row( 4 ), $row( 5 ) ) ) );
+	}
 }

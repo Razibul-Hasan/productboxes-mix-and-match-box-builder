@@ -88,6 +88,10 @@ final class Box_Rules {
 			$count += (int) $row['qty'];
 		}
 
+		if ( 'curated' === $config['type'] ) {
+			return self::check_curated( $config, $rows, $count );
+		}
+
 		$capacity = (int) $config['box']['capacity'];
 		if ( 'fixed' === $config['type'] ) {
 			foreach ( $config['sizes'] as $size ) {
@@ -106,6 +110,29 @@ final class Box_Rules {
 			if ( (int) $row['qty'] > $limit ) {
 				return empty( $config['box']['allow_duplicates'] ) ? 'duplicate' : 'over_cap';
 			}
+		}
+		return null;
+	}
+
+	/**
+	 * A curated set takes each item once, and one option (variation) of each product.
+	 *
+	 * @param array   $config Campaign config.
+	 * @param array[] $rows   Merged rows.
+	 * @param int     $count  Items in the rows.
+	 * @return string|null
+	 */
+	private static function check_curated( array $config, array $rows, $count ) {
+		if ( $count > count( $config['products']['ids'] ) ) {
+			return 'over_capacity';
+		}
+		$parents = array();
+		foreach ( $rows as $row ) {
+			$parent = (int) $row['product_id'];
+			if ( (int) $row['qty'] > 1 || isset( $parents[ $parent ] ) ) {
+				return 'duplicate';
+			}
+			$parents[ $parent ] = true;
 		}
 		return null;
 	}

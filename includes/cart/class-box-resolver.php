@@ -97,11 +97,24 @@ final class Box_Resolver {
 			}
 		}
 
+		$set_size = 0;
+		if ( 'curated' === $config['type'] ) {
+			$set      = self::curated_rows( $config );
+			$set_size = count( $set );
+			$picked   = array_flip( array_column( $items, 'product_id' ) );
+			foreach ( self::curated_required( $config, $set ) as $parent ) {
+				if ( ! isset( $picked[ $parent ] ) ) {
+					return $fail( 'missing_required' );
+				}
+			}
+		}
+
 		$quote = Quotes::quote(
 			$config,
 			$items,
 			array(
 				'size'      => isset( $options['size'] ) ? (int) $options['size'] : 0,
+				'set_size'  => $set_size,
 				'gift_wrap' => ! empty( $options['gift_wrap'] ),
 			)
 		);
@@ -171,6 +184,55 @@ final class Box_Resolver {
 		$known = array( 'empty', 'below_minimum', 'over_capacity', 'invalid_size', 'wrong_count' );
 		$first = isset( $quote['errors'][0] ) ? $quote['errors'][0] : '';
 		return in_array( $first, $known, true ) ? $first : 'invalid_box';
+	}
+
+	/**
+	 * The rows of a curated set: each product that can be offered now, with the ids
+	 * (the product, or its chosen variations) the shopper picks from. Variations of one
+	 * product make one row. The set is full when every row is in the box.
+	 *
+	 * @param array $config Campaign config.
+	 * @return array<int, int[]> Parent product id => offerable ids, in list order.
+	 */
+	public static function curated_rows( array $config ) {
+		$rows = array();
+		foreach ( self::allowed_ids( $config ) as $id ) {
+			$product = wc_get_product( $id );
+			if ( ! $product instanceof \WC_Product ) {
+				continue;
+			}
+			$is_variation = $product->is_type( 'variation' );
+			$pick         = array(
+				'product_id'   => $is_variation ? (int) $product->get_parent_id() : (int) $product->get_id(),
+				'variation_id' => $is_variation ? (int) $product->get_id() : 0,
+			);
+			if ( self::is_offerable( $product, $pick ) ) {
+				$rows[ $pick['product_id'] ][] = (int) $id;
+			}
+		}
+		return $rows;
+	}
+
+	/**
+	 * The rows of a curated set that can't be left out: a row is required when any of
+	 * its ids is. Rows that can't be offered now are not required.
+	 *
+	 * @param array $config Campaign config.
+	 * @param array $rows   From curated_rows().
+	 * @return int[] Parent product ids.
+	 */
+	public static function curated_required( array $config, array $rows ) {
+		$required = array_flip( array_map( 'intval', $config['curated']['required'] ) );
+		$parents  = array();
+		foreach ( $rows as $parent => $ids ) {
+			foreach ( $ids as $id ) {
+				if ( isset( $required[ $id ] ) ) {
+					$parents[] = (int) $parent;
+					break;
+				}
+			}
+		}
+		return $parents;
 	}
 
 	/**
