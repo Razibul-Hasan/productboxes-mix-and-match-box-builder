@@ -1,6 +1,8 @@
 import {
 	canOpenStep,
 	draftRecord,
+	FBT_DEFAULTS,
+	fbtOf,
 	giftNoteOf,
 	editorReducer,
 	HISTORY_LIMIT,
@@ -872,5 +874,121 @@ describe( 'giftNoteOf', () => {
 		expect(
 			giftNoteOf( { extras: { gift_note: { hide_prices: true } } } )
 		).toEqual( { names: false, hide_prices: true } );
+	} );
+} );
+
+describe( 'product page block (fbt)', () => {
+	const tiers = [
+		{ qty: 2, discount_type: 'percent', value: 5 },
+		{ qty: 3, discount_type: 'percent', value: 10 },
+		{ qty: 4, discount_type: 'percent', value: 15 },
+	];
+	const block = ( fbt = {}, overrides = {} ) => ( {
+		type: 'fbt',
+		fbt: { ...FBT_DEFAULTS, anchors: [ 7 ], ...fbt },
+		tiers,
+		// A block has no box size or hand-picked box products.
+		box: { ...config().box, capacity: '' },
+		products: { ...config().products, ids: [], term_ids: [] },
+		...overrides,
+	} );
+	const draftOf = ( fbt, overrides ) => ( {
+		title: 'Holiday box',
+		config: config( block( fbt, overrides ) ),
+	} );
+
+	it( 'defaults to automatic suggestions, three of them, after Add to cart', () => {
+		expect( FBT_DEFAULTS ).toEqual( {
+			anchors: [],
+			source: 'auto',
+			ids: [],
+			max: 3,
+			position: 'after',
+			title: '',
+		} );
+		expect( fbtOf( {} ) ).toEqual( FBT_DEFAULTS );
+		expect( fbtOf( { fbt: { max: 4, title: 'Add these' } } ) ).toEqual( {
+			...FBT_DEFAULTS,
+			max: 4,
+			title: 'Add these',
+		} );
+	} );
+
+	it( 'passes a block with a page, and checks nothing about the box', () => {
+		expect( validateAll( draftOf() ) ).toEqual( {} );
+	} );
+
+	it( 'needs a suggested product only when suggestions are picked by hand', () => {
+		const products = ( fbt ) => validateStep( 'products', draftOf( fbt ) );
+		expect( products( { source: 'auto' } ) ).toEqual( {} );
+		expect( products( { source: 'manual', ids: [ 3 ] } ) ).toEqual( {} );
+		expect( products( { source: 'manual', ids: [] } ) ).toEqual( {
+			'fbt.ids':
+				'Pick the products to suggest, or let the plugin choose them for you.',
+		} );
+	} );
+
+	it( 'needs the most suggestions to be 2, 3 or 4', () => {
+		const rules = ( max ) => validateStep( 'rules', draftOf( { max } ) );
+		// Two suggestions mean three items together: the 4-item tier is too much.
+		expect( rules( 2 ) ).toEqual( {
+			'tiers.2.qty': 'Can’t be more than the block offers.',
+		} );
+		expect( rules( 4 ) ).toEqual( {} );
+		expect( rules( '3' ) ).toEqual( {} );
+		expect( rules( 1 ) ).toHaveProperty( [ 'fbt.max' ] );
+		expect( rules( 5 ) ).toHaveProperty( [ 'fbt.max' ] );
+		expect( rules( '' ) ).toHaveProperty( [ 'fbt.max' ] );
+	} );
+
+	it( 'counts the tiers against the page product plus the suggestions', () => {
+		// Three suggestions mean four items together.
+		const rules = ( rows, max = 3 ) =>
+			validateStep( 'rules', draftOf( { max }, { tiers: rows } ) );
+		const row = ( qty, value = 10 ) => ( {
+			qty,
+			discount_type: 'percent',
+			value,
+		} );
+		expect( rules( [ row( 4 ) ] ) ).toEqual( {} );
+		expect( rules( [ row( 5 ) ] ) ).toEqual( {
+			'tiers.0.qty': 'Can’t be more than the block offers.',
+		} );
+		expect( rules( [ row( 5 ) ], 4 ) ).toEqual( {} );
+		expect( rules( [ row( 2 ), row( 2 ) ] ) ).toHaveProperty( [
+			'tiers.1.qty',
+		] );
+		expect( rules( [ row( 2, 0 ) ] ) ).toHaveProperty( [
+			'tiers.0.value',
+		] );
+		expect( rules( [] ) ).toHaveProperty( [ 'tiers' ] );
+	} );
+
+	it( 'keeps the block title to 80 characters', () => {
+		const rules = ( title ) =>
+			validateStep( 'rules', draftOf( { title } ) );
+		expect( rules( 'x'.repeat( 80 ) ) ).toEqual( {} );
+		expect( rules( 'x'.repeat( 81 ) ) ).toHaveProperty( [ 'fbt.title' ] );
+	} );
+
+	it( 'needs a product page to show on before publishing, and only for a block', () => {
+		const publish = ( anchors ) =>
+			validateStep( 'publish', draftOf( { anchors } ) );
+		expect( publish( [ 7 ] ) ).toEqual( {} );
+		expect( publish( [] ) ).toEqual( {
+			'fbt.anchors': 'Pick at least one product page to show this on.',
+		} );
+		expect( validateStep( 'publish', campaign() ) ).toEqual( {} );
+		// The Publish step is a dialog, not a step: validateAll leaves it out.
+		expect( validateAll( draftOf( { anchors: [] } ) ) ).toEqual( {} );
+	} );
+
+	it( 'sends each block field to the step that shows it', () => {
+		expect( stepForPath( 'fbt.ids' ) ).toBe( 'products' );
+		expect( stepForPath( 'fbt.source' ) ).toBe( 'products' );
+		expect( stepForPath( 'fbt.max' ) ).toBe( 'discounts' );
+		expect( stepForPath( 'fbt.title' ) ).toBe( 'discounts' );
+		expect( stepForPath( 'fbt.anchors' ) ).toBe( 'publish' );
+		expect( stepForPath( 'fbt.position' ) ).toBe( 'publish' );
 	} );
 } );

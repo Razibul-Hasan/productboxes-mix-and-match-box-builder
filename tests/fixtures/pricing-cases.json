@@ -226,6 +226,34 @@
 			"expected": { "valid": false, "errors": [ "wrong_count" ], "count": 2, "subtotal": 1800, "discount": 0, "fee": 0, "total": 1800, "tier": null, "next": null }
 		},
 		{
+			"name": "fbt: the anchor alone is valid at full price and nudges to the first tier",
+			"config": { "type": "fbt", "box": { "capacity": 12, "min_items": 1 }, "tiers": [ { "qty": 2, "discount_type": "percent", "value": 5 }, { "qty": 3, "discount_type": "percent", "value": 10 }, { "qty": 4, "discount_type": "percent", "value": 15 } ] },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 2000 } ],
+			"options": {},
+			"expected": { "valid": true, "errors": [], "count": 1, "subtotal": 2000, "discount": 0, "fee": 0, "total": 2000, "tier": null, "next": { "qty": 2, "needed": 1, "discount_type": "percent", "value": 5 } }
+		},
+		{
+			"name": "fbt: the anchor and one suggestion get the first tier",
+			"config": { "type": "fbt", "box": { "capacity": 12, "min_items": 1 }, "tiers": [ { "qty": 2, "discount_type": "percent", "value": 5 }, { "qty": 3, "discount_type": "percent", "value": 10 }, { "qty": 4, "discount_type": "percent", "value": 15 } ] },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 2000 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1500 } ],
+			"options": {},
+			"expected": { "valid": true, "errors": [], "count": 2, "subtotal": 3500, "discount": 175, "fee": 0, "total": 3325, "tier": { "qty": 2, "discount_type": "percent", "value": 5 }, "next": { "qty": 3, "needed": 1, "discount_type": "percent", "value": 10 } }
+		},
+		{
+			"name": "fbt: three items get the middle tier",
+			"config": { "type": "fbt", "box": { "capacity": 12, "min_items": 1 }, "tiers": [ { "qty": 2, "discount_type": "percent", "value": 5 }, { "qty": 3, "discount_type": "percent", "value": 10 }, { "qty": 4, "discount_type": "percent", "value": 15 } ] },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1000 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1000 }, { "product_id": 3, "variation_id": 31, "qty": 1, "unit_price_minor": 1000 } ],
+			"options": {},
+			"expected": { "valid": true, "errors": [], "count": 3, "subtotal": 3000, "discount": 300, "fee": 0, "total": 2700, "tier": { "qty": 3, "discount_type": "percent", "value": 10 }, "next": { "qty": 4, "needed": 1, "discount_type": "percent", "value": 15 } }
+		},
+		{
+			"name": "fbt: four items get the top tier and round half up",
+			"config": { "type": "fbt", "box": { "capacity": 12, "min_items": 1 }, "tiers": [ { "qty": 2, "discount_type": "percent", "value": 5 }, { "qty": 3, "discount_type": "percent", "value": 10 }, { "qty": 4, "discount_type": "percent", "value": 15 } ] },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 2000 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1500 }, { "product_id": 3, "variation_id": 0, "qty": 1, "unit_price_minor": 999 }, { "product_id": 4, "variation_id": 0, "qty": 1, "unit_price_minor": 1200 } ],
+			"options": {},
+			"expected": { "valid": true, "errors": [], "count": 4, "subtotal": 5699, "discount": 855, "fee": 0, "total": 4844, "tier": { "qty": 4, "discount_type": "percent", "value": 15 }, "next": null }
+		},
+		{
 			"name": "curated: the full set gets the percent discount",
 			"config": { "type": "curated", "curated": { "discount_type": "percent", "value": 10, "required": [] } },
 			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1799 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1299 }, { "product_id": 3, "variation_id": 31, "qty": 1, "unit_price_minor": 800 } ],

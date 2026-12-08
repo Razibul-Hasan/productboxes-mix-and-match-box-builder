@@ -149,7 +149,7 @@ final class Campaign_Repository {
 	 *
 	 * @param string      $template_id Template id; unknown ids behave as the blank template.
 	 * @param string|null $title       Campaign name. Defaults to the template's title.
-	 * @param string      $type        Box type (tiered, fixed, bundle) to start from. Only
+	 * @param string      $type        Box type (tiered, fixed, bundle, curated, fbt) to start from. Only
 	 *                                 used with the blank template; presets keep their own rules.
 	 * @return array|\WP_Error The new campaign.
 	 */

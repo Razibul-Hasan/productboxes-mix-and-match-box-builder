@@ -144,9 +144,10 @@ final class Collector {
 				$tiers = array_column( 'fixed' === $campaign['config']['type'] ? $campaign['config']['sizes'] : $campaign['config']['tiers'], 'qty' );
 			}
 			if ( 'add_item' === $event['event'] && ! isset( $allowed[ $campaign_id ] ) ) {
-				$allowed[ $campaign_id ] = array_flip( Box_Resolver::allowed_ids( $campaign['config'] ) );
+				// A frequently-bought-together box offers whatever the product page suggests, so any product is a valid item.
+				$allowed[ $campaign_id ] = 'fbt' === $campaign['config']['type'] ? true : array_flip( Box_Resolver::allowed_ids( $campaign['config'] ) );
 			}
-			if ( ( 'add_item' === $event['event'] && ! isset( $allowed[ $campaign_id ][ $product ] ) ) || ( 'tier_reached' === $event['event'] && ! in_array( $qty, $tiers, true ) ) ) {
+			if ( ( 'add_item' === $event['event'] && ! self::is_known_item( $allowed[ $campaign_id ], $product ) ) || ( 'tier_reached' === $event['event'] && ! in_array( $qty, $tiers, true ) ) ) {
 				return new \WP_Error( 'mmbb_invalid_event', __( 'The event does not belong to this campaign.', 'productboxes-mix-and-match-box-builder' ), array( 'status' => 400 ) );
 			}
 			$validated[] = array(
@@ -170,6 +171,20 @@ final class Collector {
 		// No Query::bust(): reports take new events in when their short cache ends.
 		return new \WP_REST_Response( null, 204 );
 	}
+	/**
+	 * Whether an add_item event names a product the campaign offers.
+	 *
+	 * @param array|true $allowed Flipped ids the campaign offers, or true when the product page chooses them.
+	 * @param int        $product Product or variation id.
+	 * @return bool
+	 */
+	private static function is_known_item( $allowed, $product ) {
+		if ( true === $allowed ) {
+			return in_array( get_post_type( $product ), array( 'product', 'product_variation' ), true );
+		}
+		return isset( $allowed[ $product ] );
+	}
+
 	/** Insert a trusted event.
 	 *
 	 * @param array  $event Event values.

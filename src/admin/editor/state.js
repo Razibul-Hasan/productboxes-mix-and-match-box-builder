@@ -52,6 +52,29 @@ export function curatedOf( config ) {
 	return { ...CURATED_DEFAULTS, ...( config.curated || {} ) };
 }
 
+/** What a product page block starts with; the server's default for older configs. */
+export const FBT_DEFAULTS = {
+	anchors: [],
+	source: 'auto',
+	ids: [],
+	max: 3,
+	position: 'after',
+	title: '',
+};
+
+/** The longest block title the server keeps. */
+export const FBT_TITLE_MAX = 80;
+
+/**
+ * The product page (fbt) section of a config, with defaults for anything missing.
+ *
+ * @param {Object} config Campaign config.
+ * @return {{anchors: number[], source: string, ids: number[], max: number|string, position: string, title: string}} Block settings.
+ */
+export function fbtOf( config ) {
+	return { ...FBT_DEFAULTS, ...( config.fbt || {} ) };
+}
+
 /** What the gift note options start with; the server's default for older configs. */
 export const GIFT_NOTE_DEFAULTS = { names: false, hide_prices: false };
 
@@ -365,8 +388,8 @@ function reachableItems( config ) {
 		: count;
 }
 
-function validateRows( rows, key, config, errors ) {
-	const capacity = toNumber( config.box.capacity );
+function validateRows( rows, key, config, errors, limit ) {
+	const capacity = limit || toNumber( config.box.capacity );
 	let seen = 0;
 	rows.forEach( ( row, index ) => {
 		const qty = toNumber( row.qty );
@@ -377,10 +400,15 @@ function validateRows( rows, key, config, errors ) {
 				'productboxes-mix-and-match-box-builder'
 			);
 		} else if ( qty > capacity ) {
-			errors[ base + '.qty' ] = __(
-				'Can’t be more than the box holds.',
-				'productboxes-mix-and-match-box-builder'
-			);
+			errors[ base + '.qty' ] = limit
+				? __(
+						'Can’t be more than the block offers.',
+						'productboxes-mix-and-match-box-builder'
+				  )
+				: __(
+						'Can’t be more than the box holds.',
+						'productboxes-mix-and-match-box-builder'
+				  );
 		} else if ( qty <= seen ) {
 			errors[ base + '.qty' ] = __(
 				'Needs more items than the row above.',
@@ -439,7 +467,19 @@ const RULES = {
 	},
 	products( draft, errors ) {
 		const products = draft.config.products;
-		if ( draft.config.type === 'curated' && products.source !== 'manual' ) {
+		if ( draft.config.type === 'fbt' ) {
+			// Suggestions live in config.fbt; the products config does not apply.
+			const fbt = fbtOf( draft.config );
+			if ( fbt.source === 'manual' && fbt.ids.length === 0 ) {
+				errors[ 'fbt.ids' ] = __(
+					'Pick the products to suggest, or let the plugin choose them for you.',
+					'productboxes-mix-and-match-box-builder'
+				);
+			}
+		} else if (
+			draft.config.type === 'curated' &&
+			products.source !== 'manual'
+		) {
 			errors[ 'products.source' ] = __(
 				'A curated set uses the products you pick by hand.',
 				'productboxes-mix-and-match-box-builder'
@@ -464,6 +504,10 @@ const RULES = {
 	},
 	rules( draft, errors ) {
 		const { config } = draft;
+		if ( config.type === 'fbt' ) {
+			RULES.fbtRules( draft, errors );
+			return;
+		}
 		const curated = config.type === 'curated';
 		let capacity = toNumber( config.box.capacity );
 		if ( curated ) {
@@ -587,6 +631,38 @@ const RULES = {
 			}
 		}
 	},
+	// A product page block: tiers count the page's product plus up to `max` suggestions.
+	fbtRules( draft, errors ) {
+		const { config } = draft;
+		const fbt = fbtOf( config );
+		const max = toNumber( fbt.max );
+		if ( ! isWhole( max ) || max < 2 || max > 4 ) {
+			errors[ 'fbt.max' ] = __(
+				'Choose 2, 3 or 4.',
+				'productboxes-mix-and-match-box-builder'
+			);
+		}
+		if ( String( fbt.title ).length > FBT_TITLE_MAX ) {
+			errors[ 'fbt.title' ] = __(
+				'Keep the title to 80 characters.',
+				'productboxes-mix-and-match-box-builder'
+			);
+		}
+		const tiers = config.tiers || [];
+		if ( tiers.length === 0 ) {
+			errors.tiers = __(
+				'Add at least one discount tier.',
+				'productboxes-mix-and-match-box-builder'
+			);
+		}
+		validateRows(
+			tiers,
+			'tiers',
+			config,
+			errors,
+			isWhole( max ) ? 1 + max : 5
+		);
+	},
 	discounts( draft, errors ) {
 		RULES.schedule( draft, errors );
 		RULES.rules( draft, errors );
@@ -594,7 +670,18 @@ const RULES = {
 	design( draft, errors ) {
 		titleRules( draft, errors );
 	},
-	publish() {},
+	// Publishing has no fields of its own, except the pages a product page block shows on.
+	publish( draft, errors ) {
+		if (
+			draft.config.type === 'fbt' &&
+			fbtOf( draft.config ).anchors.length === 0
+		) {
+			errors[ 'fbt.anchors' ] = __(
+				'Pick at least one product page to show this on.',
+				'productboxes-mix-and-match-box-builder'
+			);
+		}
+	},
 };
 
 /**
@@ -633,14 +720,21 @@ export function validateAll( draft ) {
  * Which step shows a field path from the server.
  *
  * @param {string} path Config path such as `tiers.1.qty`.
- * @return {string} Step name.
+ * @return {string} Step name; `publish` for the pages of a product page block.
  */
 export function stepForPath( path ) {
 	if ( path === 'title' || path.indexOf( 'design' ) === 0 ) {
 		return 'design';
 	}
-	if ( path.indexOf( 'products' ) === 0 ) {
+	if (
+		path.indexOf( 'products' ) === 0 ||
+		path === 'fbt.ids' ||
+		path === 'fbt.source'
+	) {
 		return 'products';
+	}
+	if ( path === 'fbt.anchors' || path === 'fbt.position' ) {
+		return 'publish';
 	}
 	return 'discounts';
 }

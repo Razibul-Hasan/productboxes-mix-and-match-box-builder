@@ -20,7 +20,7 @@ final class Box_Resolver {
 	 *
 	 * @param array  $campaign    Campaign from the repository.
 	 * @param array  $picks       List of { product_id, variation_id, qty } (raw numbers are fine).
-	 * @param array  $options     { size: int, gift_wrap: bool }.
+	 * @param array  $options     { size: int, gift_wrap: bool, anchor: int }. `anchor` is the product page's item, for a frequently-bought-together box.
 	 * @param string $exclude_key Cart item key whose own quantities do not count against stock (an edit or a repricing).
 	 * @param int    $multiplier  How many boxes the line holds, for the stock check.
 	 * @return array { error: string|null, items: array[], quote: array|null, free_gift: array|null }. `error` is a code from Messages.
@@ -45,14 +45,24 @@ final class Box_Resolver {
 			return $fail( 'empty' );
 		}
 
+		// A frequently-bought-together box is the product page's item (the anchor) plus its suggestions.
+		$anchor = 0;
+		if ( 'fbt' === $config['type'] ) {
+			$anchor = isset( $options['anchor'] ) ? (int) $options['anchor'] : 0;
+			if ( ! self::has_anchor( $config, $rows, $anchor ) ) {
+				return $fail( 'fbt_anchor' );
+			}
+		}
+
 		$allowed  = self::allowed_ids( $config );
 		$in_cart  = self::cart_quantities( $exclude_key );
 		$decimals = wc_get_price_decimals();
 		$items    = array();
 
 		foreach ( $rows as $row ) {
-			$key = Box_Rules::key( $row['product_id'], $row['variation_id'] );
-			if ( ! in_array( $key, $allowed, true ) ) {
+			$key    = Box_Rules::key( $row['product_id'], $row['variation_id'] );
+			$member = $anchor > 0 ? $key === $anchor || Fbt_Suggestions::pool_contains( $config, $anchor, $key ) : in_array( $key, $allowed, true );
+			if ( ! $member ) {
 				return $fail( 'foreign_product' );
 			}
 
@@ -187,6 +197,26 @@ final class Box_Resolver {
 	}
 
 	/**
+	 * Whether the box holds its page's item: one of the campaign's product pages, once, with a quantity of 1.
+	 *
+	 * @param array   $config Campaign config.
+	 * @param array[] $rows   Merged rows.
+	 * @param int     $anchor Product id the picks were made on.
+	 * @return bool
+	 */
+	private static function has_anchor( array $config, array $rows, $anchor ) {
+		if ( $anchor < 1 || ! in_array( $anchor, array_map( 'intval', $config['fbt']['anchors'] ), true ) ) {
+			return false;
+		}
+		foreach ( $rows as $row ) {
+			if ( (int) $row['product_id'] === $anchor && 0 === (int) $row['variation_id'] ) {
+				return 1 === (int) $row['qty'];
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * The rows of a curated set: each product that can be offered now, with the ids
 	 * (the product, or its chosen variations) the shopper picks from. Variations of one
 	 * product make one row. The set is full when every row is in the box.
@@ -267,6 +297,10 @@ final class Box_Resolver {
 	public static function allowed_ids( array $config, $limit = -1 ) {
 		$limit    = (int) $limit;
 		$products = $config['products'];
+		if ( 'fbt' === $config['type'] ) {
+			// Its products come from the product page: see Fbt_Suggestions.
+			return array();
+		}
 		if ( 'manual' === $products['source'] ) {
 			$ids = array_map( 'intval', $products['ids'] );
 			return $limit > 0 ? array_slice( $ids, 0, $limit ) : $ids;

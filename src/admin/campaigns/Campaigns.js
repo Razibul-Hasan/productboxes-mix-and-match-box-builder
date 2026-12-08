@@ -23,7 +23,13 @@ import {
 	useSnackbar,
 } from '../components';
 import { useAdmin } from '../context';
-import { boxSummary, canPause, formatCount, shownOnPath } from '../format';
+import {
+	boxSummary,
+	canPause,
+	fbtPageCount,
+	formatCount,
+	shownOnPath,
+} from '../format';
 import { errorMessage, useDebouncedValue, useRequest } from '../hooks';
 import Shell from '../Shell';
 import CreateBoxModal from './CreateBoxModal';
@@ -296,6 +302,29 @@ export default function Campaigns( { openCreate = false } ) {
 			key: 'shown',
 			label: __( 'Shown on', 'productboxes-mix-and-match-box-builder' ),
 			render: ( c ) => {
+				// A product page block is on product pages, not on a page of its own.
+				if ( c.config.type === 'fbt' ) {
+					const pages = fbtPageCount( c.config );
+					return pages ? (
+						sprintf(
+							/* translators: %d: Number of product pages. */
+							_n(
+								'%d product page',
+								'%d product pages',
+								pages,
+								'productboxes-mix-and-match-box-builder'
+							),
+							pages
+						)
+					) : (
+						<a href={ publishUrl( c ) }>
+							{ __(
+								'Pick product pages',
+								'productboxes-mix-and-match-box-builder'
+							) }
+						</a>
+					);
+				}
 				const path = shownOnPath( c.placement );
 				return path ? (
 					<a

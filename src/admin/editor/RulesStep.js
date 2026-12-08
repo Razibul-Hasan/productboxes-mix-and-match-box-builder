@@ -9,6 +9,7 @@ import {
 	RadioControl,
 	RangeControl,
 	SelectControl,
+	TextControl,
 	ToggleControl,
 } from '@wordpress/components';
 import { plus, trash } from '@wordpress/icons';
@@ -26,7 +27,7 @@ import {
 } from '../components/wp';
 import { NumberField, tierLabel, useOpenOnError } from './fields';
 import GiftProductField from './GiftProductField';
-import { curatedOf, giftNoteOf, toNumber } from './state';
+import { curatedOf, FBT_TITLE_MAX, fbtOf, giftNoteOf, toNumber } from './state';
 
 const MAX_ROWS = 6;
 function moneyPrefix( money ) {
@@ -42,7 +43,11 @@ function RowsEditor( { kind, draft, errors, dispatch } ) {
 	const isSizes = kind === 'sizes';
 	const decimals = Number.isInteger( money.decimals ) ? money.decimals : 2;
 	const convert = ( amount ) => toMinor( amount, decimals );
-	const capacity = toNumber( config.box.capacity ) || 1;
+	// A product page block holds the page's product plus its suggestions.
+	const isFbt = config.type === 'fbt';
+	const capacity = isFbt
+		? 1 + ( toNumber( fbtOf( config ).max ) || 1 )
+		: toNumber( config.box.capacity ) || 1;
 	const type =
 		( rows[ 0 ] && rows[ 0 ].discount_type ) ||
 		( isSizes ? 'box_price' : 'percent' );
@@ -95,9 +100,21 @@ function RowsEditor( { kind, draft, errors, dispatch } ) {
 			label: __( 'Box price', 'productboxes-mix-and-match-box-builder' ),
 		},
 	];
-	const quantityHeading = isSizes
-		? __( 'Items', 'productboxes-mix-and-match-box-builder' )
-		: __( 'When the box has', 'productboxes-mix-and-match-box-builder' );
+	let quantityHeading = __(
+		'When the box has',
+		'productboxes-mix-and-match-box-builder'
+	);
+	if ( isSizes ) {
+		quantityHeading = __(
+			'Items',
+			'productboxes-mix-and-match-box-builder'
+		);
+	} else if ( isFbt ) {
+		quantityHeading = __(
+			'When they buy',
+			'productboxes-mix-and-match-box-builder'
+		);
+	}
 	const valueHeading =
 		type === 'box_price'
 			? __( 'Price', 'productboxes-mix-and-match-box-builder' )
@@ -125,10 +142,19 @@ function RowsEditor( { kind, draft, errors, dispatch } ) {
 								'Shoppers pick one size and fill every slot.',
 								'productboxes-mix-and-match-box-builder'
 						  )
-						: __(
+						: null }
+					{ ! isSizes && isFbt
+						? __(
+								'Count includes the product on the page.',
+								'productboxes-mix-and-match-box-builder'
+						  )
+						: null }
+					{ ! isSizes && ! isFbt
+						? __(
 								'Each tier unlocks when the box reaches its item count.',
 								'productboxes-mix-and-match-box-builder'
-						  ) }
+						  )
+						: null }
 				</Text>
 				<ToggleGroupControl
 					label={ __(
@@ -428,6 +454,102 @@ function CuratedPanel( { draft, errors, dispatch } ) {
 	);
 }
 
+// How many suggestions a product page block offers, and what it is called.
+function FbtPanel( { draft, errors, dispatch } ) {
+	const fbt = fbtOf( draft.config );
+	const panel = useOpenOnError( errors, [ 'fbt.' ], true );
+	const set = ( path, value ) => dispatch( { type: 'set', path, value } );
+
+	return (
+		<PanelBody
+			title={ __(
+				'Product page block',
+				'productboxes-mix-and-match-box-builder'
+			) }
+			{ ...panel }
+		>
+			<VStack spacing={ 4 }>
+				<SelectControl
+					label={ __(
+						'Most suggestions',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					help={
+						errors[ 'fbt.max' ] ||
+						__(
+							'Shoppers can add up to this many items with the product on the page.',
+							'productboxes-mix-and-match-box-builder'
+						)
+					}
+					value={ String( fbt.max ) }
+					options={ [ 2, 3, 4 ].map( ( n ) => ( {
+						value: String( n ),
+						label: String( n ),
+					} ) ) }
+					onChange={ ( value ) => set( 'fbt.max', Number( value ) ) }
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+				/>
+				<TextControl
+					label={ __(
+						'Block title',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					placeholder={ __(
+						'Frequently bought together',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					help={ errors[ 'fbt.title' ] }
+					maxLength={ FBT_TITLE_MAX }
+					value={ fbt.title }
+					onChange={ ( value ) => set( 'fbt.title', value ) }
+					__next40pxDefaultSize
+					__nextHasNoMarginBottom
+				/>
+			</VStack>
+		</PanelBody>
+	);
+}
+
+// What a product page block has to set: the block, its tiers and coupons.
+function FbtRules( { draft, errors, dispatch } ) {
+	const { box } = draft.config;
+	const set = ( path, value ) => dispatch( { type: 'set', path, value } );
+
+	return (
+		<Panel>
+			<FbtPanel draft={ draft } errors={ errors } dispatch={ dispatch } />
+			<RowsEditor
+				kind="tiers"
+				draft={ draft }
+				errors={ errors }
+				dispatch={ dispatch }
+			/>
+			<PanelBody
+				title={ __(
+					'Other rules',
+					'productboxes-mix-and-match-box-builder'
+				) }
+				initialOpen={ false }
+			>
+				<ToggleControl
+					__nextHasNoMarginBottom
+					label={ __(
+						'Allow coupons on these items',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					help={ __(
+						'When off, store coupons do not apply to them.',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					checked={ !! ( box && box.allow_coupons ) }
+					onChange={ ( on ) => set( 'box.allow_coupons', on ) }
+				/>
+			</PanelBody>
+		</Panel>
+	);
+}
+
 export default function RulesStep( { draft, errors, dispatch } ) {
 	const { money } = useAdmin();
 	const { config } = draft;
@@ -438,6 +560,13 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 	// These panels start closed, but open by themselves when a field in them has a problem.
 	const rulesPanel = useOpenOnError( errors, [ 'box.', 'bundle.' ] );
 	const extrasPanel = useOpenOnError( errors, [ 'extras.' ] );
+
+	// A product page block has its own few rules; box size, steps and extras don't apply.
+	if ( config.type === 'fbt' ) {
+		return (
+			<FbtRules draft={ draft } errors={ errors } dispatch={ dispatch } />
+		);
+	}
 
 	const pickType = ( type ) => {
 		if ( type === config.type ) {

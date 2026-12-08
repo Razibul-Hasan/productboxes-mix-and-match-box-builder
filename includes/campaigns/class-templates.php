@@ -198,7 +198,7 @@ final class Templates {
 	 * Used only when a box is created with a type and the blank template. The
 	 * merchant changes every number in the editor.
 	 *
-	 * @param string $type Box type: tiered, fixed, bundle or curated.
+	 * @param string $type Box type: tiered, fixed, bundle, curated or fbt.
 	 * @return array Partial config, or an empty array for an unknown type.
 	 */
 	public static function starter( $type ) {
@@ -236,6 +236,28 @@ final class Templates {
 				'bundle' => array(
 					'qty'   => 3,
 					'price' => 0,
+				),
+			),
+			'fbt'     => array(
+				'type'   => 'fbt',
+				'box'    => array(
+					'allow_duplicates' => false,
+					'max_per_product'  => 1,
+				),
+				'tiers'  => array(
+					self::step( 2, 'percent', 5 ),
+					self::step( 3, 'percent', 10 ),
+					self::step( 4, 'percent', 15 ),
+				),
+				'design' => array(
+					'template'   => 'compact',
+					'accent'     => 'theme',
+					'show_hero'  => false,
+					'flow'       => 'page',
+					'typography' => array(
+						'heading_font' => 'theme',
+						'body_font'    => 'theme',
+					),
 				),
 			),
 			'curated' => array(

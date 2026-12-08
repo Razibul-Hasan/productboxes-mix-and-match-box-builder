@@ -597,6 +597,98 @@ class ConfigTest extends TestCase {
 		$this->assertEquals( 24.5, $money['curated']['value'] );
 	}
 
+	/** A frequently-bought-together box has defaults, and clamps what it is given. */
+	public function test_fbt_defaults_and_sanitizing() {
+		$this->assertContains( 'fbt', Config::TYPES );
+		$this->assertSame(
+			array(
+				'anchors'  => array(),
+				'source'   => 'auto',
+				'ids'      => array(),
+				'max'      => 3,
+				'position' => 'after',
+				'title'    => '',
+			),
+			Config::sanitize( array() )['fbt'],
+			'A stored config without an fbt block gets the default.'
+		);
+
+		$config = Config::sanitize(
+			array(
+				'type' => 'fbt',
+				'fbt'  => array(
+					'anchors'  => array( 5, '7', 5, 'x', -2 ),
+					'source'   => 'manual',
+					'ids'      => array( 9, 8, 9, 0 ),
+					'max'      => 9,
+					'position' => 'before',
+					'title'    => '<b>Pairs well</b> ' . str_repeat( 'a', 100 ),
+				),
+			)
+		);
+		$this->assertSame( 'fbt', $config['type'] );
+		$this->assertSame( array( 5, 7 ), $config['fbt']['anchors'] );
+		$this->assertSame( 'manual', $config['fbt']['source'] );
+		$this->assertSame( array( 9, 8 ), $config['fbt']['ids'] );
+		$this->assertSame( 4, $config['fbt']['max'] );
+		$this->assertSame( 'before', $config['fbt']['position'] );
+		$this->assertSame( 80, strlen( $config['fbt']['title'] ) );
+		$this->assertStringStartsWith( 'Pairs well', $config['fbt']['title'] );
+		$this->assertSame( $config, Config::sanitize( $config ) );
+
+		$this->assertSame( 2, Config::sanitize( array( 'fbt' => array( 'max' => 0 ) ) )['fbt']['max'] );
+		$this->assertSame( 2, Config::sanitize( array( 'fbt' => array( 'max' => 'many' ) ) )['fbt']['max'] );
+		$bad = Config::sanitize(
+			array(
+				'fbt' => array(
+					'source'   => 'tags',
+					'position' => 'middle',
+				),
+			)
+		)['fbt'];
+		$this->assertSame( 'auto', $bad['source'] );
+		$this->assertSame( 'after', $bad['position'] );
+	}
+
+	/** A frequently-bought-together box needs a product page, suggestions it can show and a discount tier. */
+	public function test_validate_fbt() {
+		$codes = static function ( $input ) {
+			return array_column( Config::validate( Config::sanitize( $input ) ), 'code' );
+		};
+		$tiers = array(
+			array(
+				'qty'           => 2,
+				'discount_type' => 'percent',
+				'value'         => 5,
+			),
+			array(
+				'qty'           => 3,
+				'discount_type' => 'percent',
+				'value'         => 10,
+			),
+		);
+		$base  = array(
+			'type'  => 'fbt',
+			'tiers' => $tiers,
+			'fbt'   => array( 'anchors' => array( 5 ) ),
+		);
+		$this->assertSame( array(), $codes( $base ), 'No product list is needed.' );
+
+		$no_anchor                   = $base;
+		$no_anchor['fbt']['anchors'] = array();
+		$this->assertSame( array( 'fbt_no_anchor' ), $codes( $no_anchor ) );
+
+		$manual                  = $base;
+		$manual['fbt']['source'] = 'manual';
+		$this->assertSame( array( 'fbt_no_suggestions' ), $codes( $manual ) );
+		$manual['fbt']['ids'] = array( 9 );
+		$this->assertSame( array(), $codes( $manual ) );
+
+		$no_tiers          = $base;
+		$no_tiers['tiers'] = array();
+		$this->assertSame( array( 'tiers_required' ), $codes( $no_tiers ) );
+	}
+
 	/** A curated set needs a discount, hand-picked products and at least two items. */
 	public function test_validate_curated() {
 		$codes = static function ( $input ) {

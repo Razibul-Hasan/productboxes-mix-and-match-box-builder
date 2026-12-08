@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * Money values (fixed amounts, box prices, fees) are store-currency numbers.
  */
 final class Config {
-	const TYPES            = array( 'tiered', 'fixed', 'bundle', 'curated' );
+	const TYPES            = array( 'tiered', 'fixed', 'bundle', 'curated', 'fbt' );
 	const DISCOUNT_TYPES   = array( 'percent', 'fixed_amount', 'box_price' );
 	const SIZE_TAGS        = array( '', 'popular', 'best_value' );
 	const SOURCES          = array( 'manual', 'category', 'tag' );
@@ -29,6 +29,8 @@ final class Config {
 	const LADDERS          = array( 'default', 'custom' );
 	const COUNTDOWNS       = array( 'default', 'custom' );
 	const FLOWS            = array( 'page', 'steps' );
+	const FBT_SOURCES      = array( 'auto', 'manual' );
+	const FBT_POSITIONS    = array( 'after', 'before' );
 	const DESIGN_TEMPLATES = array( 'spotlight', 'clean', 'steps', 'gift', 'bold', 'pastel', 'editorial', 'night', 'split', 'compact' );
 	const DESIGN_FONTS     = array( '', 'theme', 'bricolage-grotesque', 'inter-tight', 'plus-jakarta-sans', 'fraunces', 'dm-sans', 'outfit', 'inter', 'space-grotesk', 'figtree', 'system' );
 	/** Discount ladder colours: the top step, the next step to unlock and the other steps. */
@@ -40,6 +42,9 @@ final class Config {
 	const MAX_PRODUCTS       = 200;
 	const MAX_TERMS          = 50;
 	const MAX_COUNTDOWN_DAYS = 30;
+	const MIN_FBT_MAX        = 2;
+	const MAX_FBT_MAX        = 4;
+	const FBT_TITLE_LENGTH   = 80;
 
 	/** Maximum lengths of the free-text fields. */
 	const LENGTHS = array(
@@ -76,6 +81,15 @@ final class Config {
 				'discount_type' => 'percent',
 				'value'         => 10,
 				'required'      => array(),
+			),
+			// Frequently bought together: the product pages it shows on, and where its suggestions come from.
+			'fbt'                  => array(
+				'anchors'  => array(),
+				'source'   => 'auto',
+				'ids'      => array(),
+				'max'      => 3,
+				'position' => 'after',
+				'title'    => '',
 			),
 			'products'             => array(
 				'source'   => 'manual',
@@ -249,6 +263,7 @@ final class Config {
 
 		$out['products']  = self::sanitize_products( self::section( $input, 'products' ), $base['products'], $capacity );
 		$out['curated']   = self::sanitize_curated( self::section( $input, 'curated' ), $base['curated'], $out['products']['ids'] );
+		$out['fbt']       = self::sanitize_fbt( self::section( $input, 'fbt' ), $base['fbt'] );
 		$out['schedule']  = self::sanitize_schedule( self::section( $input, 'schedule' ), $base['schedule'] );
 		$out['extras']    = self::sanitize_extras( self::section( $input, 'extras' ), $base['extras'], $capacity );
 		$out['design']    = self::sanitize_design( self::section( $input, 'design' ), $base['design'] );
@@ -303,13 +318,23 @@ final class Config {
 			if ( 'manual' !== $config['products']['source'] ) {
 				$add( 'products.source', 'curated_manual_only' );
 			}
+		} elseif ( 'fbt' === $config['type'] ) {
+			if ( empty( $config['fbt']['anchors'] ) ) {
+				$add( 'fbt.anchors', 'fbt_no_anchor' );
+			}
+			if ( 'manual' === $config['fbt']['source'] && empty( $config['fbt']['ids'] ) ) {
+				$add( 'fbt.ids', 'fbt_no_suggestions' );
+			}
+			if ( empty( $config['tiers'] ) ) {
+				$add( 'tiers', 'tiers_required' );
+			}
 		} elseif ( $config['bundle']['price'] <= 0 ) {
 			$add( 'bundle.price', 'price_required' );
 		}
 
 		$steps = 'fixed' === $config['type'] ? $config['sizes'] : $config['tiers'];
 		$path  = 'fixed' === $config['type'] ? 'sizes' : 'tiers';
-		if ( in_array( $config['type'], array( 'tiered', 'fixed' ), true ) ) {
+		if ( in_array( $config['type'], array( 'tiered', 'fixed', 'fbt' ), true ) ) {
 			$seen = 0;
 			foreach ( $steps as $index => $step ) {
 				if ( $step['qty'] <= $seen ) {
@@ -325,12 +350,16 @@ final class Config {
 			}
 		}
 
+		// A frequently-bought-together box takes its products from the product page, so the product list is unused.
 		$products = $config['products'];
+		if ( 'fbt' === $config['type'] ) {
+			$products['source'] = '';
+		}
 		if ( 'manual' === $products['source'] && empty( $products['ids'] ) ) {
 			$add( 'products.ids', 'products_required' );
 		} elseif ( 'manual' === $products['source'] && self::needed_items( $config ) > self::reachable_items( $config ) ) {
 			$add( 'box.allow_duplicates', 'not_enough_products' );
-		} elseif ( 'manual' !== $products['source'] && empty( $products['term_ids'] ) ) {
+		} elseif ( '' !== $products['source'] && 'manual' !== $products['source'] && empty( $products['term_ids'] ) ) {
 			$add( 'products.term_ids', 'terms_required' );
 		}
 
@@ -501,6 +530,24 @@ final class Config {
 			'discount_type' => $type,
 			'value'         => 'percent' === $type ? self::clamp_float( $value, 0, self::MAX_PERCENT ) : self::money( $value ),
 			'required'      => array_values( array_intersect( $required, $ids ) ),
+		);
+	}
+
+	/**
+	 * Sanitize the frequently-bought-together settings.
+	 *
+	 * @param array $in   Input section.
+	 * @param array $base Base section.
+	 * @return array { anchors, source, ids, max, position, title }.
+	 */
+	private static function sanitize_fbt( array $in, array $base ) {
+		return array(
+			'anchors'  => self::id_list( self::pick( $in, 'anchors', $base['anchors'] ), self::MAX_PRODUCTS ),
+			'source'   => self::enum( self::pick( $in, 'source', $base['source'] ), self::FBT_SOURCES, $base['source'] ),
+			'ids'      => self::id_list( self::pick( $in, 'ids', $base['ids'] ), self::MAX_PRODUCTS ),
+			'max'      => self::clamp_int( self::pick( $in, 'max', $base['max'] ), self::MIN_FBT_MAX, self::MAX_FBT_MAX ),
+			'position' => self::enum( self::pick( $in, 'position', $base['position'] ), self::FBT_POSITIONS, $base['position'] ),
+			'title'    => self::text( self::pick( $in, 'title', $base['title'] ), self::FBT_TITLE_LENGTH ),
 		);
 	}
 

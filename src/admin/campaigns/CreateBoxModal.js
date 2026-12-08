@@ -59,6 +59,18 @@ function boxTypes() {
 				'productboxes-mix-and-match-box-builder'
 			),
 		},
+		{
+			id: 'fbt',
+			title: boxTypeTitle( 'fbt' ),
+			description: __(
+				'Shoppers tick extra items under Add to cart on a product page. More items, bigger discount.',
+				'productboxes-mix-and-match-box-builder'
+			),
+			example: __(
+				'3 items = 10% off',
+				'productboxes-mix-and-match-box-builder'
+			),
+		},
 	];
 }
 

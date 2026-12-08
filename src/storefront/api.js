@@ -35,6 +35,7 @@ function form( {
 	gift,
 	editKey,
 	analyticsSession,
+	anchor,
 } ) {
 	const body = new URLSearchParams();
 	body.append( 'nonce', nonce );
@@ -74,6 +75,9 @@ function form( {
 	if ( editKey ) {
 		body.append( 'edit_key', editKey );
 	}
+	if ( anchor ) {
+		body.append( 'anchor', String( anchor ) );
+	}
 	return body;
 }
 
@@ -91,6 +95,7 @@ function form( {
  * @param {Object}   options.gift             { enabled, message }.
  * @param {string}   options.editKey          Cart item key being edited, or ''.
  * @param {string}   options.analyticsSession Anonymous browser session, when enabled.
+ * @param {number}   options.anchor           Frequently bought together: product id of the page's own product.
  * @param {Function} options.fetchImpl        `fetch`, replaceable in tests.
  * @return {Promise<Object>} { ok: true, cartUrl, nonce } or { ok: false, code, message }.
  */
@@ -102,6 +107,7 @@ export async function addBoxToCart( {
 	gift,
 	editKey = '',
 	analyticsSession = '',
+	anchor = 0,
 	fetchImpl = ( ...args ) => window.fetch( ...args ),
 } ) {
 	const nonce = cart.nonce;
@@ -117,6 +123,7 @@ export async function addBoxToCart( {
 				gift,
 				editKey,
 				analyticsSession,
+				anchor,
 			} ),
 			fetchImpl
 		);

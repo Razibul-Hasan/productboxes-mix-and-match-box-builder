@@ -58,6 +58,10 @@ final class Box_Text {
 				'message' => __( 'This set needs every item marked as required.', 'productboxes-mix-and-match-box-builder' ),
 				'status'  => 400,
 			),
+			'fbt_anchor'           => array(
+				'message' => __( 'This offer belongs to a different product page.', 'productboxes-mix-and-match-box-builder' ),
+				'status'  => 400,
+			),
 			'wrong_count'          => array(
 				'message' => __( 'Fill every slot in the box.', 'productboxes-mix-and-match-box-builder' ),
 				'status'  => 400,

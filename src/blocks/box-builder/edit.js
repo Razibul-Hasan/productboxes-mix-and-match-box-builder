@@ -82,6 +82,10 @@ function typeLabel( type ) {
 		fixed: __( 'Fixed box', 'productboxes-mix-and-match-box-builder' ),
 		bundle: __( 'Bundle price', 'productboxes-mix-and-match-box-builder' ),
 		curated: __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
+		fbt: __(
+			'Product page add-ons',
+			'productboxes-mix-and-match-box-builder'
+		),
 	};
 	return labels[ type ] || type;
 }
@@ -124,6 +128,13 @@ export default function Edit( { attributes, setAttributes } ) {
 	const { campaignId, layout, columns, showHero, template } = attributes;
 	const campaigns = useCampaigns();
 	const { payload, error } = usePreview( campaignId );
+	// A product page block shows on its product pages, never through this block.
+	const chosen = ( campaigns || [] ).find(
+		( campaign ) => Number( campaign.id ) === Number( campaignId )
+	);
+	const chosenType =
+		payload?.config?.type || chosen?.config?.type || chosen?.type || '';
+	const productPageOnly = chosenType === 'fbt';
 
 	const options = useMemo( () => {
 		const list = ( campaigns || [] ).map( ( campaign ) => ( {
@@ -318,6 +329,14 @@ export default function Edit( { attributes, setAttributes } ) {
 							setAttributes( { showHero: value } )
 						}
 					/>
+					{ productPageOnly ? (
+						<Notice status="warning" isDismissible={ false }>
+							{ __(
+								'Shows on product pages only.',
+								'productboxes-mix-and-match-box-builder'
+							) }
+						</Notice>
+					) : null }
 					<Notice status="info" isDismissible={ false }>
 						{ __(
 							'Products, tiers and dates live in the campaign.',
@@ -353,8 +372,18 @@ export default function Edit( { attributes, setAttributes } ) {
 						</Button>
 					</Placeholder>
 				) : null }
-				{ campaignId && ! view && ! error ? <Spinner /> : null }
-				{ campaignId && error ? (
+				{ campaignId && ! view && ! error && ! productPageOnly ? (
+					<Spinner />
+				) : null }
+				{ productPageOnly ? (
+					<Notice status="warning" isDismissible={ false }>
+						{ __(
+							'Shows on product pages only.',
+							'productboxes-mix-and-match-box-builder'
+						) }
+					</Notice>
+				) : null }
+				{ campaignId && error && ! productPageOnly ? (
 					<Notice status="warning" isDismissible={ false }>
 						{ __(
 							'This campaign could not be loaded. Pick another one, or check that it still exists.',
@@ -362,7 +391,7 @@ export default function Edit( { attributes, setAttributes } ) {
 						) }
 					</Notice>
 				) : null }
-				{ view ? (
+				{ view && ! productPageOnly ? (
 					<Builder key={ campaignId } payload={ view } preview />
 				) : null }
 			</div>

@@ -42,17 +42,25 @@ const STORE_DRAFT_MS = 300;
 const DEVICES = [ 'desktop', 'tablet', 'mobile' ];
 const DEVICE_KEY = 'mmbb:editor:device';
 
-const stepLabels = () => ( {
-	products: __( 'Products', 'productboxes-mix-and-match-box-builder' ),
+// A product page block has suggestions where the other types have products.
+const stepLabels = ( fbt ) => ( {
+	products: fbt
+		? __( 'Suggestions', 'productboxes-mix-and-match-box-builder' )
+		: __( 'Products', 'productboxes-mix-and-match-box-builder' ),
 	discounts: __( 'Discounts', 'productboxes-mix-and-match-box-builder' ),
 	design: __( 'Design', 'productboxes-mix-and-match-box-builder' ),
 } );
 
-const sideLabels = () => ( {
-	products: __(
-		'What goes in the box',
-		'productboxes-mix-and-match-box-builder'
-	),
+const sideLabels = ( fbt ) => ( {
+	products: fbt
+		? __(
+				'What shoppers are offered',
+				'productboxes-mix-and-match-box-builder'
+		  )
+		: __(
+				'What goes in the box',
+				'productboxes-mix-and-match-box-builder'
+		  ),
 	discounts: __(
 		'Discounts and rules',
 		'productboxes-mix-and-match-box-builder'
@@ -354,7 +362,8 @@ function EditorBody( { initial } ) {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ attempted, step ] );
 
-	const labels = stepLabels();
+	const isFbt = draft.config.type === 'fbt';
+	const labels = stepLabels( isFbt );
 	const isStep = STEPS.includes( step );
 	const errors =
 		isStep && attempted[ step ] ? validateStep( step, draft ) : {};
@@ -380,7 +389,10 @@ function EditorBody( { initial } ) {
 	};
 
 	const goLive = ( body ) => {
-		if ( Object.keys( validateAll( draft ) ).length ) {
+		if (
+			Object.keys( validateAll( draft ) ).length ||
+			Object.keys( validateStep( 'publish', draft ) ).length
+		) {
 			setAttempted( { products: true, discounts: true, design: true } );
 			return;
 		}
@@ -611,11 +623,11 @@ function EditorBody( { initial } ) {
 					/>
 					<aside
 						className="mmbb-ed__side"
-						aria-label={ sideLabels()[ step ] }
+						aria-label={ sideLabels( isFbt )[ step ] }
 					>
 						<div className="mmbb-ed__side-head">
-							<h2>{ sideLabels()[ step ] }</h2>
-							{ step === 'products' ? (
+							<h2>{ sideLabels( isFbt )[ step ] }</h2>
+							{ step === 'products' && ! isFbt ? (
 								<p>
 									{ sprintf(
 										/* translators: %d: Number of products picked. */
@@ -701,6 +713,10 @@ function EditorBody( { initial } ) {
 							onPublish={ goLive }
 							onCancel={ () => setPublishOpen( false ) }
 							onOpenStep={ ( target ) => {
+								// The pages of a product page block are picked in this dialog.
+								if ( target === 'publish' ) {
+									return;
+								}
 								setAttempted( ( a ) => ( {
 									...a,
 									[ target ]: true,

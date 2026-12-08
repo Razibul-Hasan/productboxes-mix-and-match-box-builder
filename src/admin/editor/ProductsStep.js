@@ -7,6 +7,7 @@ import {
 	Notice,
 	Panel,
 	PanelBody,
+	RadioControl,
 	SearchControl,
 	SelectControl,
 } from '@wordpress/components';
@@ -15,7 +16,8 @@ import { useMoney } from '../../components';
 import Media from '../../components/Media';
 import { getProducts, getTerms } from '../api';
 import { useDebouncedValue, useRequest, errorMessage } from '../hooks';
-import { curatedOf, moveItem, toNumber } from './state';
+import ProductIdPicker from './ProductIdPicker';
+import { curatedOf, fbtOf, moveItem, toNumber } from './state';
 import {
 	HStack,
 	Item,
@@ -707,8 +709,88 @@ function ChosenList( { draft, dispatch, byId } ) {
 	);
 }
 
+// The suggestions of a product page block: automatic, or a list picked by hand.
+function FbtSuggestions( { draft, errors, dispatch } ) {
+	const fbt = fbtOf( draft.config );
+	const set = ( path, value ) => dispatch( { type: 'set', path, value } );
+
+	return (
+		<VStack spacing={ 4 } className="mmbb-editor__pane">
+			<RadioControl
+				label={ __(
+					'Where do suggestions come from?',
+					'productboxes-mix-and-match-box-builder'
+				) }
+				selected={ fbt.source }
+				onChange={ ( value ) => set( 'fbt.source', value ) }
+				options={ [
+					{
+						value: 'auto',
+						label: __(
+							'Automatic — cross-sells, then upsells, then the same category',
+							'productboxes-mix-and-match-box-builder'
+						),
+					},
+					{
+						value: 'manual',
+						label: __(
+							'Pick products',
+							'productboxes-mix-and-match-box-builder'
+						),
+					},
+				] }
+			/>
+			{ fbt.source === 'manual' ? (
+				<Panel>
+					<PanelBody
+						title={ __(
+							'Suggested products',
+							'productboxes-mix-and-match-box-builder'
+						) }
+						initialOpen
+					>
+						<VStack spacing={ 4 }>
+							<Text variant="muted">
+								{ __(
+									'The same products are suggested on every page. Shoppers see them in this order.',
+									'productboxes-mix-and-match-box-builder'
+								) }
+							</Text>
+							<ProductIdPicker
+								label={ __(
+									'Search products',
+									'productboxes-mix-and-match-box-builder'
+								) }
+								ids={ fbt.ids }
+								onChange={ ( ids ) => set( 'fbt.ids', ids ) }
+								error={ errors[ 'fbt.ids' ] }
+								ordered
+							/>
+						</VStack>
+					</PanelBody>
+				</Panel>
+			) : null }
+			<Notice status="info" isDismissible={ false }>
+				{ __(
+					'Sold-out products are never suggested.',
+					'productboxes-mix-and-match-box-builder'
+				) }
+			</Notice>
+		</VStack>
+	);
+}
+
 export default function ProductsStep( { draft, errors, dispatch, catalog } ) {
 	const { products } = draft.config;
+	if ( draft.config.type === 'fbt' ) {
+		return (
+			<FbtSuggestions
+				draft={ draft }
+				errors={ errors }
+				dispatch={ dispatch }
+			/>
+		);
+	}
 	const source = products.source;
 	const isCurated = draft.config.type === 'curated';
 

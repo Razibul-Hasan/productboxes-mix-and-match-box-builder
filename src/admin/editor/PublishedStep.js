@@ -15,6 +15,7 @@ function linkText( url ) {
 export default function PublishedStep( { campaign } ) {
 	const { urls } = useAdmin();
 	const pageUrl = campaign.placement.page_url;
+	const isFbt = campaign.config && campaign.config.type === 'fbt';
 
 	return (
 		<div className="mmbb-publish-success">
@@ -22,12 +23,25 @@ export default function PublishedStep( { campaign } ) {
 				<Icon icon={ check } size={ 24 } />
 			</span>
 			<h2>
-				{ __(
-					'Your box is live',
-					'productboxes-mix-and-match-box-builder'
-				) }
+				{ isFbt
+					? __(
+							'Your block is live',
+							'productboxes-mix-and-match-box-builder'
+					  )
+					: __(
+							'Your box is live',
+							'productboxes-mix-and-match-box-builder'
+					  ) }
 			</h2>
-			{ pageUrl ? (
+			{ isFbt ? (
+				<p>
+					{ __(
+						'It shows on the product pages you picked.',
+						'productboxes-mix-and-match-box-builder'
+					) }
+				</p>
+			) : null }
+			{ ! isFbt && pageUrl ? (
 				<p>
 					{ __(
 						'Shoppers can build it at',
@@ -42,14 +56,15 @@ export default function PublishedStep( { campaign } ) {
 					</a>
 					.
 				</p>
-			) : (
+			) : null }
+			{ ! isFbt && ! pageUrl ? (
 				<p>
 					{ __(
 						'Add the ProductBoxes Box Builder block or paste the shortcode on a page when you are ready.',
 						'productboxes-mix-and-match-box-builder'
 					) }
 				</p>
-			) }
+			) : null }
 			<div className="mmbb-publish-success__actions">
 				<Button
 					href={ urls.campaigns }

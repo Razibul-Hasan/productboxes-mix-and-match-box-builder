@@ -91,6 +91,9 @@ final class Box_Rules {
 		if ( 'curated' === $config['type'] ) {
 			return self::check_curated( $config, $rows, $count );
 		}
+		if ( 'fbt' === $config['type'] ) {
+			return self::check_fbt( $config, $rows, $count );
+		}
 
 		$capacity = (int) $config['box']['capacity'];
 		if ( 'fixed' === $config['type'] ) {
@@ -112,6 +115,26 @@ final class Box_Rules {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * A frequently-bought-together box is the product page's item plus at most `max` suggestions, each taken once.
+	 *
+	 * @param array   $config Campaign config.
+	 * @param array[] $rows   Merged rows.
+	 * @param int     $count  Items in the rows.
+	 * @return string|null
+	 */
+	private static function check_fbt( array $config, array $rows, $count ) {
+		$parents = array();
+		foreach ( $rows as $row ) {
+			$parent = (int) $row['product_id'];
+			if ( (int) $row['qty'] > 1 || isset( $parents[ $parent ] ) ) {
+				return 'duplicate';
+			}
+			$parents[ $parent ] = true;
+		}
+		return $count > 1 + (int) $config['fbt']['max'] ? 'over_capacity' : null;
 	}
 
 	/**

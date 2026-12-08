@@ -9,6 +9,7 @@ namespace MixMax\BoxBuilder\Storefront;
 
 use MixMax\BoxBuilder\Campaigns\Campaign_Repository;
 use MixMax\BoxBuilder\Campaigns\Status;
+use MixMax\BoxBuilder\Cart\Fbt_Suggestions;
 use MixMax\BoxBuilder\Settings\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -26,7 +27,8 @@ final class Renderer {
 	 * Render one builder.
 	 *
 	 * @param int   $campaign_id   Campaign id.
-	 * @param array $view          Overrides: layout, columns, show_hero, template.
+	 * @param array $view          Overrides: layout, columns, show_hero, template. `anchor` is the product page of a
+	 *                             frequently-bought-together box; without it, the product page being viewed.
 	 * @param bool  $block_wrapper Whether to take the wrapper attributes from the block supports.
 	 * @return string HTML that is already escaped.
 	 */
@@ -47,19 +49,25 @@ final class Renderer {
 		if ( self::is_page_builder_request() ) {
 			return $unpriced . self::builder_placeholder( $campaign );
 		}
+		$args = array(
+			'view'    => $view,
+			'preview' => $preview,
+		);
+		if ( 'fbt' === $campaign['config']['type'] ) {
+			// Off its product pages, or with nothing to suggest, the box shows nothing at all (not even to managers).
+			$anchor = Payload::fbt_anchor( $campaign['config'], $view, $preview );
+			if ( $anchor < 1 || ( ! $preview && empty( Fbt_Suggestions::suggestions( $campaign['config'], $anchor ) ) ) ) {
+				return '';
+			}
+			$args['anchor'] = $anchor;
+		}
 		if ( ! Storefront::enqueue() ) {
 			return '';
 		}
 
 		++self::$instances;
 		$instance       = 'mmbb-' . self::$instances;
-		$payload        = Payload::build(
-			$campaign,
-			array(
-				'view'    => $view,
-				'preview' => $preview,
-			)
-		);
+		$payload        = Payload::build( $campaign, $args );
 		$advanced       = $campaign['config']['design']['advanced'];
 		$template_style = Template_Styles::resolve( $payload['config']['design'] );
 		wp_add_inline_style(

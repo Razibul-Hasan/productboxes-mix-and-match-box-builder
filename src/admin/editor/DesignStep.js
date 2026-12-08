@@ -274,7 +274,7 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 						} ) ) }
 						onChange={ ( value ) => set( 'template', value ) }
 					/>
-					{ draft.config.type !== 'curated' ? (
+					{ ! [ 'curated', 'fbt' ].includes( draft.config.type ) ? (
 						<DesignToggle
 							label={ __(
 								'Shopping flow',

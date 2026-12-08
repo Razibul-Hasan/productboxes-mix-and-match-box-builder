@@ -8,6 +8,7 @@ describe( 'shared pricing engine', () => {
 		expect( [ ...types ].sort() ).toEqual( [
 			'bundle',
 			'curated',
+			'fbt',
 			'fixed',
 			'tiered',
 		] );

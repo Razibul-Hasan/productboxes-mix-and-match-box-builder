@@ -221,6 +221,7 @@ final class Cart_Lines {
 			array(
 				'size'      => isset( $box['size'] ) ? (int) $box['size'] : 0,
 				'gift_wrap' => ! empty( $gift['enabled'] ),
+				'anchor'    => isset( $box['anchor'] ) ? (int) $box['anchor'] : 0,
 			),
 			$key,
 			$items_mode ? 1 : max( 1, (int) $line['quantity'] )
@@ -647,6 +648,10 @@ final class Cart_Lines {
 	 */
 	private function edit_url( array $cart_item, $cart_item_key ) {
 		if ( ! Settings::get( 'edit_from_cart' ) || empty( $cart_item['mmbb_box'] ) || ! is_array( $cart_item['mmbb_box'] ) || '' === $cart_item_key ) {
+			return '';
+		}
+		// A frequently-bought-together box is built on a product page, not in a builder, so it has nothing to reopen.
+		if ( ! empty( $cart_item['mmbb_box']['anchor'] ) ) {
 			return '';
 		}
 		$url = $this->builder_url( $cart_item['mmbb_box'] );

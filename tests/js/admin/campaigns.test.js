@@ -447,6 +447,43 @@ describe( 'Create a box', () => {
 		);
 	} );
 
+	it( 'offers product page add-ons and creates one as a blank fbt box', async () => {
+		api.createCampaign.mockResolvedValue(
+			campaign( 32, 'Add-ons', 'draft' )
+		);
+		await loaded();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create box' } ) );
+		const dialog = await screen.findByRole( 'dialog', {
+			name: 'Create a box',
+		} );
+		const option = within( dialog ).getByRole( 'radio', {
+			name: /Product page add-ons/,
+		} );
+		expect( option.checked ).toBe( false );
+		expect(
+			within( dialog ).getByText(
+				'Shoppers tick extra items under Add to cart on a product page. More items, bigger discount.'
+			)
+		).toBeTruthy();
+		fireEvent.click( option );
+		expect( option.checked ).toBe( true );
+		fireEvent.change( within( dialog ).getByLabelText( 'Box name' ), {
+			target: { value: 'Add-ons' },
+		} );
+		await act( async () => {
+			fireEvent.click(
+				within( dialog ).getByRole( 'button', {
+					name: 'Create and pick products',
+				} )
+			);
+		} );
+		expect( api.createCampaign ).toHaveBeenCalledWith(
+			'blank',
+			'Add-ons',
+			'fbt'
+		);
+	} );
+
 	it( 'shows the error and stays open when creating fails', async () => {
 		api.createCampaign.mockRejectedValue( new Error( 'No room' ) );
 		await loaded();

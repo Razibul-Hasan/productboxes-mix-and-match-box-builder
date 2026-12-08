@@ -221,4 +221,29 @@ class BoxRulesTest extends TestCase {
 		$this->assertSame( 'duplicate', Box_Rules::check( $config, array( $row( 2, 21 ), $row( 2, 22 ) ) ), 'Two options of one product.' );
 		$this->assertSame( 'over_capacity', Box_Rules::check( $config, array( $row( 1 ), $row( 2, 21 ), $row( 3 ), $row( 4 ), $row( 5 ) ) ) );
 	}
+
+	/** A frequently-bought-together box is the page's item and at most `max` suggestions, each taken once. */
+	public function test_an_fbt_box_takes_each_item_once_up_to_max() {
+		$config = $this->config(
+			array(),
+			array(),
+			array(
+				'type' => 'fbt',
+				'fbt'  => array( 'max' => 2 ),
+			)
+		);
+		$row    = static function ( $product_id, $variation_id = 0, $qty = 1 ) {
+			return array(
+				'product_id'   => $product_id,
+				'variation_id' => $variation_id,
+				'qty'          => $qty,
+			);
+		};
+
+		$this->assertNull( Box_Rules::check( $config, array( $row( 1 ) ) ), 'The page item alone passes.' );
+		$this->assertNull( Box_Rules::check( $config, array( $row( 1 ), $row( 2 ), $row( 3, 31 ) ) ), 'The item and max suggestions pass.' );
+		$this->assertSame( 'over_capacity', Box_Rules::check( $config, array( $row( 1 ), $row( 2 ), $row( 3 ), $row( 4 ) ) ) );
+		$this->assertSame( 'duplicate', Box_Rules::check( $config, array( $row( 1 ), $row( 2, 0, 2 ) ) ) );
+		$this->assertSame( 'duplicate', Box_Rules::check( $config, array( $row( 3, 31 ), $row( 3, 32 ) ) ), 'Two options of one product.' );
+	}
 }

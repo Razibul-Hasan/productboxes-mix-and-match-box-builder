@@ -49,6 +49,10 @@ final class Config_Messages {
 				return __( 'Set a discount above zero for the full set.', 'productboxes-mix-and-match-box-builder' );
 			case 'curated_manual_only':
 				return __( 'A curated set uses the products you pick by hand.', 'productboxes-mix-and-match-box-builder' );
+			case 'fbt_no_anchor':
+				return __( 'Pick at least one product page to show this on.', 'productboxes-mix-and-match-box-builder' );
+			case 'fbt_no_suggestions':
+				return __( 'Pick the products to suggest, or let the plugin choose them for you.', 'productboxes-mix-and-match-box-builder' );
 			case 'qty_not_ascending':
 				return __( 'Each tier needs more items than the one before it.', 'productboxes-mix-and-match-box-builder' );
 			case 'qty_over_capacity':

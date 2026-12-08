@@ -112,6 +112,23 @@ function curatedSaving( config, formatMoney, decimals ) {
 }
 
 /**
+ * How many product pages a product page block shows on.
+ *
+ * @param {Object} config Campaign config.
+ * @return {number} Number of pages.
+ */
+export function fbtPageCount( config ) {
+	return ( ( config.fbt && config.fbt.anchors ) || [] ).length;
+}
+
+// "Product page add-ons · 5 / 10 / 15% off", or the name alone when the tiers are not all percentages.
+function fbtSummary( config ) {
+	const tiers = tierSummary( config );
+	const title = boxTypeTitle( 'fbt' );
+	return tiers ? title + ' · ' + tiers : title;
+}
+
+/**
  * "Tiered mix · up to 12", "Fixed box · 4 / 6", "Bundle price · any 3 for $18".
  *
  * @param {Object}   config      Campaign config.
@@ -120,6 +137,9 @@ function curatedSaving( config, formatMoney, decimals ) {
  * @return {string} Summary line.
  */
 export function typeSummary( config, formatMoney, decimals ) {
+	if ( config.type === 'fbt' ) {
+		return fbtSummary( config );
+	}
 	if ( config.type === 'curated' ) {
 		return (
 			__( 'Curated set', 'productboxes-mix-and-match-box-builder' ) +
@@ -179,6 +199,7 @@ export function typeLabel( type ) {
 		fixed: __( 'Fixed box', 'productboxes-mix-and-match-box-builder' ),
 		bundle: __( 'Bundle price', 'productboxes-mix-and-match-box-builder' ),
 		curated: __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
+		fbt: boxTypeTitle( 'fbt' ),
 	};
 	return labels[ type ] || type;
 }
@@ -289,7 +310,7 @@ export function placementInfo( placement ) {
 /**
  * The name of each way a discount can work, as the Create a box modal says it.
  *
- * @param {string} type tiered, fixed, bundle or curated.
+ * @param {string} type tiered, fixed, bundle, curated or fbt.
  * @return {string} Name.
  */
 export function boxTypeTitle( type ) {
@@ -307,6 +328,10 @@ export function boxTypeTitle( type ) {
 			'productboxes-mix-and-match-box-builder'
 		),
 		curated: __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
+		fbt: __(
+			'Product page add-ons',
+			'productboxes-mix-and-match-box-builder'
+		),
 	};
 	return titles[ type ] || titles.tiered;
 }
@@ -321,6 +346,9 @@ export function boxTypeTitle( type ) {
  * @return {string} Summary line.
  */
 export function boxSummary( config, formatMoney, decimals ) {
+	if ( config.type === 'fbt' ) {
+		return fbtSummary( config );
+	}
 	if ( config.type === 'curated' ) {
 		return (
 			boxTypeTitle( 'curated' ) +
@@ -373,6 +401,21 @@ export function boxSummary( config, formatMoney, decimals ) {
  * @return {string} Detail line.
  */
 export function boxDetails( config ) {
+	if ( config.type === 'fbt' ) {
+		const pages = fbtPageCount( config );
+		const line = sprintf(
+			/* translators: %d: Number of product pages the block shows on. */
+			_n(
+				'On %d product page',
+				'On %d product pages',
+				pages,
+				'productboxes-mix-and-match-box-builder'
+			),
+			pages
+		);
+		const tiers = tierSummary( config );
+		return tiers ? line + ' · ' + tiers : line;
+	}
 	if ( config.type === 'curated' ) {
 		const count = ( ( config.products && config.products.ids ) || [] )
 			.length;

@@ -4,6 +4,7 @@ import {
 	render,
 	screen,
 	waitFor,
+	within,
 } from '@testing-library/react';
 import App from '../../../src/admin/App';
 import * as api from '../../../src/admin/api';
@@ -551,6 +552,264 @@ describe( 'box editor', () => {
 		).toBeTruthy();
 		fireEvent.click( toggle );
 		expect( screen.getByLabelText( names ).checked ).toBe( true );
+	} );
+
+	const fbtConfig = ( fbt = {}, overrides = {} ) => ( {
+		type: 'fbt',
+		fbt: {
+			anchors: [],
+			source: 'auto',
+			ids: [],
+			max: 3,
+			position: 'after',
+			title: '',
+			...fbt,
+		},
+		tiers: [
+			{ qty: 2, discount_type: 'percent', value: 5 },
+			{ qty: 3, discount_type: 'percent', value: 10 },
+			{ qty: 4, discount_type: 'percent', value: 15 },
+		],
+		...overrides,
+	} );
+	const simple = { ...product, type: 'simple' };
+	const variable = {
+		...product,
+		id: 12,
+		name: 'Pick a Size',
+		type: 'variable',
+	};
+
+	const saveDraft = async () => {
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save draft' } ) );
+		await waitFor( () => expect( api.saveCampaign ).toHaveBeenCalled() );
+		return api.saveCampaign.mock.calls[ 0 ][ 1 ].config;
+	};
+
+	it( 'names the first step Suggestions for a product page block', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+		open( 'products' );
+		expect(
+			await screen.findByText( 'What shoppers are offered' )
+		).toBeTruthy();
+		expect(
+			screen.getByRole( 'button', { name: /Suggestions/ } )
+		).toBeTruthy();
+		expect(
+			screen.queryByRole( 'button', { name: /Products/ } )
+		).toBeNull();
+	} );
+
+	it( 'has the block, tier and coupon rules, and no box size, steps or extras, for a product page block', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+		open( 'rules' );
+		expect( await screen.findByText( 'Product page block' ) ).toBeTruthy();
+		expect(
+			screen.getByText( 'Count includes the product on the page.' )
+		).toBeTruthy();
+		expect( screen.getAllByText( 'When they buy' ) ).toHaveLength( 3 );
+		expect( screen.getByLabelText( 'Most suggestions' ).value ).toBe( '3' );
+		expect(
+			screen.getByLabelText( 'Block title' ).getAttribute( 'placeholder' )
+		).toBe( 'Frequently bought together' );
+		expect( screen.getByLabelText( 'Block title' ).maxLength ).toBe( 80 );
+		expect( screen.queryByText( 'Campaign type' ) ).toBeNull();
+		expect( screen.queryByText( 'Box rules' ) ).toBeNull();
+		expect( screen.queryByText( 'Box holds up to' ) ).toBeNull();
+		expect( screen.queryByText( 'Extras' ) ).toBeNull();
+		expect( screen.queryByText( 'Gift wrap' ) ).toBeNull();
+	} );
+
+	it( 'writes the most suggestions and the block title to the config', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+		open( 'rules' );
+		fireEvent.change( await screen.findByLabelText( 'Most suggestions' ), {
+			target: { value: '4' },
+		} );
+		fireEvent.change( screen.getByLabelText( 'Block title' ), {
+			target: { value: 'Complete the look' },
+		} );
+		const config = await saveDraft();
+		expect( config.fbt.max ).toBe( 4 );
+		expect( config.fbt.title ).toBe( 'Complete the look' );
+		expect( config.fbt.anchors ).toEqual( [] );
+	} );
+
+	it( 'stops a tier above what the block offers', async () => {
+		api.getCampaign.mockResolvedValue(
+			campaign( {}, fbtConfig( { max: 2 } ) )
+		);
+		open( 'rules' );
+		await screen.findByText( 'Product page block' );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Continue to design' } )
+		);
+		expect(
+			await screen.findAllByText( 'Can’t be more than the block offers.' )
+		).toBeTruthy();
+	} );
+
+	it( 'has no shopping flow choice for a product page block', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+		open( 'design' );
+		await nameField();
+		await chooseOption( 'Template' );
+		expect(
+			screen.getByText( 'Reset style to template defaults' )
+		).toBeTruthy();
+		expect( screen.queryByText( 'Shopping flow' ) ).toBeNull();
+	} );
+
+	it( 'suggests automatically by default and lets the owner pick products by hand', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+		api.getProducts.mockResolvedValue( [ simple ] );
+		open( 'products' );
+		const auto = await screen.findByRole( 'radio', {
+			name: /Automatic — cross-sells, then upsells, then the same category/,
+		} );
+		expect( auto.checked ).toBe( true );
+		expect(
+			screen.getAllByText( 'Sold-out products are never suggested.' )[ 0 ]
+		).toBeTruthy();
+		expect( screen.queryByText( 'Choose products by' ) ).toBeNull();
+		expect( screen.queryByText( 'Add products' ) ).toBeNull();
+		expect( screen.queryByText( 'Suggested products' ) ).toBeNull();
+
+		fireEvent.click(
+			screen.getByRole( 'radio', { name: 'Pick products' } )
+		);
+		expect( await screen.findByText( 'Suggested products' ) ).toBeTruthy();
+		fireEvent.click(
+			await screen.findByRole( 'checkbox', {
+				name: 'Add Brown Butter Chip',
+			} )
+		);
+		expect(
+			await screen.findByRole( 'button', {
+				name: 'Remove Brown Butter Chip',
+			} )
+		).toBeTruthy();
+		const config = await saveDraft();
+		expect( config.fbt.source ).toBe( 'manual' );
+		expect( config.fbt.ids ).toEqual( [ 11 ] );
+	} );
+
+	it( 'asks for a suggested product when picking by hand and none is picked', async () => {
+		api.getCampaign.mockResolvedValue(
+			campaign( {}, fbtConfig( { source: 'manual' } ) )
+		);
+		api.getProducts.mockResolvedValue( [ simple ] );
+		open( 'products' );
+		await screen.findByText( 'Suggested products' );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Continue to discounts' } )
+		);
+		expect(
+			(
+				await screen.findAllByText(
+					'Pick the products to suggest, or let the plugin choose them for you.'
+				)
+			)[ 0 ]
+		).toBeTruthy();
+		expect(
+			screen.getByRole( 'button', { name: 'Continue to discounts' } )
+		).toBeTruthy();
+	} );
+
+	it( 'moves on from automatic suggestions without any products picked', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+		open( 'products' );
+		await screen.findAllByText( 'Sold-out products are never suggested.' );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Continue to discounts' } )
+		);
+		expect( await screen.findByText( 'Product page block' ) ).toBeTruthy();
+	} );
+
+	it( 'publishes a product page block on its picked pages without making a page', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+		api.getProducts.mockResolvedValue( [ simple, variable ] );
+		api.publishCampaign.mockResolvedValue(
+			campaign(
+				{ status: 'active', post_status: 'publish' },
+				fbtConfig( { anchors: [ 11 ], position: 'before' } )
+			)
+		);
+		open( 'publish' );
+		expect(
+			await screen.findByText( 'Show on these product pages' )
+		).toBeTruthy();
+		// Page placement does not apply, and the page list is never loaded.
+		expect(
+			screen.queryByText( 'Where should shoppers find it?' )
+		).toBeNull();
+		expect(
+			screen.queryByRole( 'radio', { name: /Create a new page/ } )
+		).toBeNull();
+		expect( api.getPages ).not.toHaveBeenCalled();
+		expect(
+			screen.getByText(
+				'Nothing changes on other product pages. Your theme’s normal Add to cart button stays as it is.'
+			)
+		).toBeTruthy();
+		expect( screen.getByLabelText( 'Position' ).value ).toBe( 'after' );
+
+		// Only simple products can be picked as pages.
+		const pick = await screen.findByRole( 'checkbox', {
+			name: 'Add Brown Butter Chip',
+		} );
+		expect(
+			screen.queryByRole( 'checkbox', { name: 'Add Pick a Size' } )
+		).toBeNull();
+		fireEvent.change( screen.getByLabelText( 'Position' ), {
+			target: { value: 'before' },
+		} );
+		fireEvent.click( pick );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Publish' } ) );
+
+		await waitFor( () =>
+			expect( api.publishCampaign ).toHaveBeenCalledWith( 5, {
+				placement: 'none',
+				page_id: 0,
+				page_title: '',
+				page_slug: '',
+			} )
+		);
+		const saved = api.saveCampaign.mock.calls[ 0 ][ 1 ].config;
+		expect( saved.fbt.anchors ).toEqual( [ 11 ] );
+		expect( saved.fbt.position ).toBe( 'before' );
+		expect( await screen.findByText( 'Your block is live' ) ).toBeTruthy();
+	} );
+
+	it( 'blocks publishing a product page block that has no product pages', async () => {
+		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+		api.getProducts.mockResolvedValue( [ simple ] );
+		open( 'publish' );
+		expect(
+			(
+				await screen.findAllByText(
+					'Pick at least one product page to show this on.'
+				)
+			)[ 0 ]
+		).toBeTruthy();
+		const publish = screen.getByRole( 'button', { name: 'Publish' } );
+		expect( publish.disabled ).toBe( true );
+		fireEvent.click( publish );
+		expect( api.publishCampaign ).not.toHaveBeenCalled();
+
+		fireEvent.click(
+			await screen.findByRole( 'checkbox', {
+				name: 'Add Brown Butter Chip',
+			} )
+		);
+		expect(
+			within( screen.getByRole( 'dialog' ) ).queryByText(
+				'Pick at least one product page to show this on.'
+			)
+		).toBeNull();
+		expect(
+			screen.getByRole( 'button', { name: 'Publish' } ).disabled
+		).toBe( false );
 	} );
 
 	it( 'publishes to an existing page and shows success in the dialog', async () => {

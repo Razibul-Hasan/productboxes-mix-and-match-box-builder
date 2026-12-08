@@ -3,6 +3,7 @@ import {
 	boxSummary,
 	boxTypeTitle,
 	canPause,
+	fbtPageCount,
 	formatPercent,
 	formatShortDate,
 	placementInfo,
@@ -173,5 +174,39 @@ describe( 'admin formatting', () => {
 	it( 'shows a dash where there is no conversion yet', () => {
 		expect( formatPercent( 0, 'en-US' ) ).toBe( '—' );
 		expect( formatPercent( 9.2, 'en-US' ) ).toBe( '9.2%' );
+	} );
+
+	it( 'names and summarizes a product page block', () => {
+		const block = ( anchors, discount = 'percent' ) => ( {
+			type: 'fbt',
+			fbt: { anchors },
+			tiers: [
+				{ qty: 2, discount_type: discount, value: 5 },
+				{ qty: 3, discount_type: discount, value: 10 },
+				{ qty: 4, discount_type: discount, value: 15 },
+			],
+		} );
+		expect( boxTypeTitle( 'fbt' ) ).toBe( 'Product page add-ons' );
+		expect( typeLabel( 'fbt' ) ).toBe( 'Product page add-ons' );
+		expect( boxSummary( block( [ 1 ] ), money, 2 ) ).toBe(
+			'Product page add-ons · 5 / 10 / 15% off'
+		);
+		expect( typeSummary( block( [ 1 ] ), money, 2 ) ).toBe(
+			'Product page add-ons · 5 / 10 / 15% off'
+		);
+		expect( boxSummary( block( [ 1 ], 'fixed_amount' ), money, 2 ) ).toBe(
+			'Product page add-ons'
+		);
+		expect( boxDetails( block( [ 1, 2 ] ) ) ).toBe(
+			'On 2 product pages · 5 / 10 / 15% off'
+		);
+		expect( boxDetails( block( [ 1 ] ) ) ).toBe(
+			'On 1 product page · 5 / 10 / 15% off'
+		);
+		expect( boxDetails( block( [] ) ) ).toBe(
+			'On 0 product pages · 5 / 10 / 15% off'
+		);
+		expect( fbtPageCount( block( [ 4, 5, 6 ] ) ) ).toBe( 3 );
+		expect( fbtPageCount( { type: 'fbt' } ) ).toBe( 0 );
 	} );
 } );

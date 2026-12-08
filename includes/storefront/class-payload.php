@@ -12,6 +12,7 @@ use MixMax\BoxBuilder\Cart\Add_To_Cart;
 use MixMax\BoxBuilder\Cart\Box_Resolver;
 use MixMax\BoxBuilder\Cart\Box_Rules;
 use MixMax\BoxBuilder\Cart\Container_Products;
+use MixMax\BoxBuilder\Cart\Fbt_Suggestions;
 use MixMax\BoxBuilder\Campaigns\Config;
 use MixMax\BoxBuilder\Currency;
 use MixMax\BoxBuilder\Pricing;
@@ -44,8 +45,9 @@ final class Payload {
 	 * Build the payload.
 	 *
 	 * @param array $campaign Campaign from the repository.
-	 * @param array $args     { preview: bool, view: array, fresh: bool }. `view` holds block or shortcode
-	 *                        overrides; `fresh` skips the product cache (for an unsaved draft).
+	 * @param array $args     { preview: bool, view: array, fresh: bool, anchor: int }. `view` holds block or shortcode
+	 *                        overrides; `fresh` skips the product cache (for an unsaved draft); `anchor` is the
+	 *                        product page of a frequently-bought-together box (worked out when left out).
 	 * @return array
 	 */
 	public static function build( array $campaign, array $args = array() ) {
@@ -57,6 +59,7 @@ final class Payload {
 		if ( isset( $view['template'] ) && in_array( $view['template'], Config::DESIGN_TEMPLATES, true ) ) {
 			$design['template'] = $view['template'];
 		}
+		$anchor     = 'fbt' === $config['type'] ? ( isset( $args['anchor'] ) ? absint( $args['anchor'] ) : self::fbt_anchor( $config, $view, $preview ) ) : 0;
 		$style      = Template_Styles::resolve( $design );
 		$colors     = Colors::resolve( $design, Colors::theme_accent() );
 		$color_vars = array(
@@ -81,7 +84,7 @@ final class Payload {
 			'title'     => $campaign['title'],
 			'status'    => $campaign['status'],
 			'preview'   => $preview,
-			'config'    => self::public_config( $config, $design ),
+			'config'    => self::public_config( $config, $design, $anchor ),
 			'view'      => self::view( $config, $settings, $view ),
 			'colors'    => $colors,
 			'styleVars' => (object) $style['vars'],
@@ -91,7 +94,7 @@ final class Payload {
 				'ctaLabel'    => '' !== (string) $design['cta_label'] ? $design['cta_label'] : (string) $settings['cta_label'],
 				'emptyHint'   => (string) $settings['empty_slot_hint'],
 			),
-			'products'  => self::products( $campaign, $settings, ! empty( $args['fresh'] ) ),
+			'products'  => self::products( $campaign, $settings, ! empty( $args['fresh'] ), $anchor ),
 			'freeGift'  => self::free_gift( $config ),
 			'money'     => Assets::get_money_settings(),
 			'now'       => gmdate( 'Y-m-d\TH:i:s\Z' ),
@@ -121,9 +124,10 @@ final class Payload {
 	 *
 	 * @param array $config Campaign config.
 	 * @param array $design Design with the nested settings applied.
+	 * @param int   $anchor The product page of a frequently-bought-together box.
 	 * @return array
 	 */
-	public static function public_config( array $config, array $design = array() ) {
+	public static function public_config( array $config, array $design = array(), $anchor = 0 ) {
 		$design = $design ? $design : self::design( $config['design'] );
 		// The storefront shows and quotes these amounts next to product prices, so they use the shopper's currency.
 		return Currency::localize_config(
@@ -134,6 +138,11 @@ final class Payload {
 				'sizes'    => $config['sizes'],
 				'bundle'   => $config['bundle'],
 				'curated'  => self::curated( $config ),
+				'fbt'      => array(
+					'anchor' => (int) $anchor,
+					'max'    => (int) $config['fbt']['max'],
+					'title'  => (string) $config['fbt']['title'],
+				),
 				'extras'   => $config['extras'],
 				'design'   => $design,
 				'caps'     => (object) $config['products']['caps'],
@@ -144,6 +153,49 @@ final class Payload {
 				),
 			)
 		);
+	}
+
+	/**
+	 * The product page a frequently-bought-together box is built on.
+	 *
+	 * On the storefront this is the page's product, and only when the campaign shows there and the
+	 * product can be bought. A preview has no product page, so it borrows one of the campaign's pages,
+	 * or any product that can be bought.
+	 *
+	 * @param array $config  Campaign config.
+	 * @param array $view    Block or shortcode overrides; `anchor` names the page's product.
+	 * @param bool  $preview Whether this is the editor's preview.
+	 * @return int Product id, or 0 when the box has no page to show on.
+	 */
+	public static function fbt_anchor( array $config, array $view, $preview ) {
+		$anchor = isset( $view['anchor'] ) ? absint( $view['anchor'] ) : 0;
+		if ( $anchor < 1 && function_exists( 'is_product' ) && is_product() ) {
+			$anchor = (int) get_queried_object_id();
+		}
+		if ( ! $preview ) {
+			return Fbt_Suggestions::is_valid_anchor( $config, $anchor ) ? $anchor : 0;
+		}
+
+		$candidates = array_merge( array( $anchor ), array_map( 'intval', $config['fbt']['anchors'] ) );
+		foreach ( $candidates as $id ) {
+			if ( $id > 0 && Fbt_Suggestions::is_usable_anchor( $id ) ) {
+				return $id;
+			}
+		}
+		foreach ( wc_get_products(
+			array(
+				'status'       => 'publish',
+				'type'         => array( 'simple' ),
+				'stock_status' => 'instock',
+				'limit'        => 5,
+				'return'       => 'ids',
+			)
+		) as $id ) {
+			if ( Fbt_Suggestions::is_usable_anchor( $id ) ) {
+				return (int) $id;
+			}
+		}
+		return 0;
 	}
 
 	/**
@@ -275,16 +327,22 @@ final class Payload {
 	 * @param array $campaign Campaign from the repository.
 	 * @param array $settings Plugin settings.
 	 * @param bool  $fresh    Skip the cache: an unsaved draft's products differ from the saved list.
+	 * @param int   $anchor   The product page of a frequently-bought-together box. The list differs per page.
 	 * @return array[]
 	 */
-	public static function products( array $campaign, array $settings, $fresh = false ) {
+	public static function products( array $campaign, array $settings, $fresh = false, $anchor = 0 ) {
 		$low       = isset( $settings['low_stock'] ) && is_array( $settings['low_stock'] ) ? $settings['low_stock'] : array();
 		$threshold = ! empty( $low['enabled'] ) ? max( 1, (int) $low['threshold'] ) : 0;
+		$anchor    = 'fbt' === $campaign['config']['type'] ? (int) $anchor : 0;
 		if ( $fresh ) {
-			return self::resolve_products( $campaign['config'], $threshold );
+			return self::resolve_products( $campaign['config'], $threshold, $anchor );
 		}
 
 		$key = self::TRANSIENT_PREFIX . (int) $campaign['id'] . '_' . (int) get_option( self::GENERATION_OPTION, 0 );
+		if ( 'fbt' === $campaign['config']['type'] ) {
+			// One list per product page: a page's suggestions must never be shown on another.
+			$key .= '_a' . $anchor;
+		}
 
 		/**
 		 * Extra text that makes the cached product list specific to the visitor, such as
@@ -302,7 +360,7 @@ final class Payload {
 			return $cached;
 		}
 
-		$products = self::resolve_products( $campaign['config'], $threshold );
+		$products = self::resolve_products( $campaign['config'], $threshold, $anchor );
 		set_transient( $key, $products, self::CACHE_TTL );
 		return $products;
 	}
@@ -342,9 +400,13 @@ final class Payload {
 	 *
 	 * @param array $config    Campaign config.
 	 * @param int   $threshold Low stock threshold; 0 hides stock counts.
+	 * @param int   $anchor    The product page of a frequently-bought-together box.
 	 * @return array[]
 	 */
-	private static function resolve_products( array $config, $threshold ) {
+	private static function resolve_products( array $config, $threshold, $anchor = 0 ) {
+		if ( 'fbt' === $config['type'] ) {
+			return self::resolve_fbt_products( $config, $threshold, $anchor );
+		}
 		// Twice the cap leaves room for products that turn out not to be offerable.
 		$ids     = Box_Resolver::allowed_ids( $config, self::MAX_PRODUCTS * 2 );
 		$ranked  = array();
@@ -381,6 +443,41 @@ final class Payload {
 		$products = array();
 		foreach ( $ranked as $entry ) {
 			$products[] = $entry['row'];
+		}
+		return $products;
+	}
+
+	/**
+	 * The products of a frequently-bought-together box: the page's own product first, then its suggestions.
+	 *
+	 * @param array $config    Campaign config.
+	 * @param int   $threshold Low stock threshold; 0 hides stock counts.
+	 * @param int   $anchor    The product page.
+	 * @return array[]
+	 */
+	private static function resolve_fbt_products( array $config, $threshold, $anchor ) {
+		if ( $anchor < 1 ) {
+			return array();
+		}
+		$ids     = array_merge( array( $anchor ), Fbt_Suggestions::suggestions( $config, $anchor ) );
+		$decimal = wc_get_price_decimals();
+		self::prime_caches( $ids );
+
+		$products = array();
+		foreach ( $ids as $id ) {
+			$product = wc_get_product( $id );
+			if ( ! $product instanceof \WC_Product ) {
+				continue;
+			}
+			$is_variation = $product->is_type( 'variation' );
+			$row          = array(
+				'product_id'   => $is_variation ? (int) $product->get_parent_id() : (int) $product->get_id(),
+				'variation_id' => $is_variation ? (int) $product->get_id() : 0,
+			);
+			$shaped       = self::product_row( $product, $row, $threshold, $decimal );
+			// The storefront links a suggestion's name to its page. Only these boxes carry the address.
+			$shaped['url'] = (string) get_permalink( $row['product_id'] );
+			$products[]    = $shaped;
 		}
 		return $products;
 	}

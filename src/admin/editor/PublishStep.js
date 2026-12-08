@@ -17,7 +17,8 @@ import { copyText } from '../copy-text';
 import { useAdmin } from '../context';
 import { useRequest } from '../hooks';
 import { TEMPLATES } from './design-defaults';
-import { curatedOf, stepForPath } from './state';
+import ProductIdPicker from './ProductIdPicker';
+import { curatedOf, fbtOf, stepForPath, validateStep } from './state';
 import { localInputToUtc, utcToLocalInput } from './time';
 import {
 	HStack,
@@ -64,6 +65,13 @@ const PLACEMENTS = [
 ];
 
 function sizeBadge( config ) {
+	if ( config.type === 'fbt' ) {
+		return sprintf(
+			/* translators: %d: Most items a shopper can buy together, with the product on the page. */
+			__( 'Up to %d items', 'productboxes-mix-and-match-box-builder' ),
+			1 + ( Number( fbtOf( config ).max ) || 0 )
+		);
+	}
 	if ( config.type === 'curated' ) {
 		return __( 'Full set', 'productboxes-mix-and-match-box-builder' );
 	}
@@ -136,7 +144,67 @@ const STEP_NAMES = () => ( {
 	products: __( 'Products', 'productboxes-mix-and-match-box-builder' ),
 	discounts: __( 'Discounts', 'productboxes-mix-and-match-box-builder' ),
 	design: __( 'Design', 'productboxes-mix-and-match-box-builder' ),
+	publish: __( 'Publish', 'productboxes-mix-and-match-box-builder' ),
 } );
+
+// Where a product page block shows: the pages it is picked for, and which side of Add to cart.
+function FbtPlacement( { draft, error, dispatch } ) {
+	const fbt = fbtOf( draft.config );
+	const set = ( path, value ) => dispatch( { type: 'set', path, value } );
+
+	return (
+		<VStack spacing={ 4 }>
+			<Text weight={ 600 }>
+				{ __(
+					'Show on these product pages',
+					'productboxes-mix-and-match-box-builder'
+				) }
+			</Text>
+			<ProductIdPicker
+				label={ __(
+					'Search product pages',
+					'productboxes-mix-and-match-box-builder'
+				) }
+				ids={ fbt.anchors }
+				onChange={ ( ids ) => set( 'fbt.anchors', ids ) }
+				error={ error }
+				simpleOnly
+			/>
+			<SelectControl
+				label={ __(
+					'Position',
+					'productboxes-mix-and-match-box-builder'
+				) }
+				value={ fbt.position }
+				options={ [
+					{
+						value: 'after',
+						label: __(
+							'After Add to cart',
+							'productboxes-mix-and-match-box-builder'
+						),
+					},
+					{
+						value: 'before',
+						label: __(
+							'Before Add to cart',
+							'productboxes-mix-and-match-box-builder'
+						),
+					},
+				] }
+				onChange={ ( value ) => set( 'fbt.position', value ) }
+				__next40pxDefaultSize
+				__nextHasNoMarginBottom
+			/>
+			<Text variant="muted">
+				{ __(
+					'Nothing changes on other product pages. Your theme’s normal Add to cart button stays as it is.',
+					'productboxes-mix-and-match-box-builder'
+				) }
+			</Text>
+		</VStack>
+	);
+}
 
 export default function PublishStep( {
 	draft,
@@ -153,6 +221,10 @@ export default function PublishStep( {
 	const { timezone } = useAdmin();
 	const snackbar = useSnackbar();
 	const { config } = draft;
+	const isFbt = config.type === 'fbt';
+	const anchorError = isFbt
+		? validateStep( 'publish', draft )[ 'fbt.anchors' ]
+		: '';
 	const [ placement, setPlacement ] = useState( 'existing_page' );
 	const [ pageSearch, setPageSearch ] = useState( '' );
 	const [ pageTitle, setPageTitle ] = useState( draft.title );
@@ -160,7 +232,10 @@ export default function PublishStep( {
 		config.schedule.start || config.schedule.end ? 'dates' : 'now'
 	);
 	const pages = useRequest(
-		() => getPages( { search: pageSearch, per_page: 100 } ),
+		() =>
+			isFbt
+				? Promise.resolve( [] )
+				: getPages( { search: pageSearch, per_page: 100 } ),
 		[ pageSearch ]
 	);
 	const shortcode = campaign.placement.shortcode;
@@ -181,18 +256,23 @@ export default function PublishStep( {
 			message: error.message,
 		} ) ),
 	];
-	const productCount =
+	let productCount =
 		config.products.source === 'manual'
 			? config.products.ids.length
 			: config.products.term_ids.length;
+	if ( isFbt ) {
+		productCount = fbtOf( config ).anchors.length;
+	}
 	const template =
 		TEMPLATES.find( ( item ) => item.id === config.design.template ) ||
 		TEMPLATES[ 0 ];
 	const slug = cleanForSlug( pageTitle ) || 'build-a-box';
-	const ready =
+	const placementReady =
 		placement === 'none' ||
 		( placement === 'existing_page' && page.pageId > 0 ) ||
 		( placement === 'new_page' && pageTitle.trim() !== '' );
+	// A product page block makes no page: it needs the product pages it shows on.
+	const ready = isFbt ? ! anchorError : placementReady;
 
 	const pageOptions = useMemo(
 		() => [
@@ -235,12 +315,23 @@ export default function PublishStep( {
 			)
 		);
 	const publish = () =>
-		onPublish( {
-			placement,
-			page_id: placement === 'existing_page' ? page.pageId : 0,
-			page_title: placement === 'new_page' ? pageTitle.trim() : '',
-			page_slug: placement === 'new_page' ? slug : '',
-		} );
+		onPublish(
+			isFbt
+				? {
+						placement: 'none',
+						page_id: 0,
+						page_title: '',
+						page_slug: '',
+				  }
+				: {
+						placement,
+						page_id:
+							placement === 'existing_page' ? page.pageId : 0,
+						page_title:
+							placement === 'new_page' ? pageTitle.trim() : '',
+						page_slug: placement === 'new_page' ? slug : '',
+				  }
+		);
 
 	return (
 		<VStack spacing={ 0 }>
@@ -249,16 +340,27 @@ export default function PublishStep( {
 					{ [
 						sizeBadge( config ),
 						discountBadge( config ),
-						sprintf(
-							/* translators: %d: Number of products. */
-							_n(
-								'%d product',
-								'%d products',
-								productCount,
-								'productboxes-mix-and-match-box-builder'
-							),
-							productCount
-						),
+						isFbt
+							? sprintf(
+									/* translators: %d: Number of product pages. */
+									_n(
+										'%d product page',
+										'%d product pages',
+										productCount,
+										'productboxes-mix-and-match-box-builder'
+									),
+									productCount
+							  )
+							: sprintf(
+									/* translators: %d: Number of products. */
+									_n(
+										'%d product',
+										'%d products',
+										productCount,
+										'productboxes-mix-and-match-box-builder'
+									),
+									productCount
+							  ),
 						sprintf(
 							/* translators: %s: Storefront template name. */
 							__(
@@ -270,92 +372,102 @@ export default function PublishStep( {
 					].join( ' · ' ) }
 				</Text>
 
-				<RadioControl
-					label={ __(
-						'Where should shoppers find it?',
-						'productboxes-mix-and-match-box-builder'
-					) }
-					selected={ placement }
-					onChange={ setPlacement }
-					options={ PLACEMENTS.map( ( item ) => ( {
-						value: item.id,
-						label: item.title,
-						description: item.description,
-					} ) ) }
-				/>
-
-				{ placement === 'existing_page' ? (
-					<VStack spacing={ 3 }>
-						<SearchControl
-							label={ __(
-								'Search pages',
-								'productboxes-mix-and-match-box-builder'
-							) }
-							value={ pageSearch }
-							onChange={ setPageSearch }
-							__nextHasNoMarginBottom
-						/>
-						<SelectControl
-							label={ __(
-								'Page',
-								'productboxes-mix-and-match-box-builder'
-							) }
-							hideLabelFromVision
-							value={ String( page.pageId || '' ) }
-							options={ pageOptions }
-							onChange={ ( value ) =>
-								page.setPageId( Number( value ) || 0 )
-							}
-							__next40pxDefaultSize
-							__nextHasNoMarginBottom
-						/>
-					</VStack>
-				) : null }
-				{ placement === 'new_page' ? (
-					<TextControl
-						label={ __(
-							'Page title',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						value={ pageTitle }
-						onChange={ setPageTitle }
-						help={ sprintf(
-							/* translators: %s: Preview of a page path. */
-							__(
-								'Address: /%s/',
-								'productboxes-mix-and-match-box-builder'
-							),
-							slug
-						) }
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
+				{ isFbt ? (
+					<FbtPlacement
+						draft={ draft }
+						error={ anchorError }
+						dispatch={ dispatch }
 					/>
-				) : null }
-				{ placement === 'none' ? (
-					<VStack spacing={ 3 }>
-						<Text>
-							<code>{ shortcode }</code>
-						</Text>
-						<Text variant="muted">
-							{ __(
-								'Or add the ProductBoxes Box Builder block.',
+				) : (
+					<>
+						<RadioControl
+							label={ __(
+								'Where should shoppers find it?',
 								'productboxes-mix-and-match-box-builder'
 							) }
-						</Text>
-						<div>
-							<Button
-								variant="secondary"
-								onClick={ copyShortcode }
-								__next40pxDefaultSize
-							>
-								{ __(
-									'Copy shortcode',
+							selected={ placement }
+							onChange={ setPlacement }
+							options={ PLACEMENTS.map( ( item ) => ( {
+								value: item.id,
+								label: item.title,
+								description: item.description,
+							} ) ) }
+						/>
+
+						{ placement === 'existing_page' ? (
+							<VStack spacing={ 3 }>
+								<SearchControl
+									label={ __(
+										'Search pages',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={ pageSearch }
+									onChange={ setPageSearch }
+									__nextHasNoMarginBottom
+								/>
+								<SelectControl
+									label={ __(
+										'Page',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									hideLabelFromVision
+									value={ String( page.pageId || '' ) }
+									options={ pageOptions }
+									onChange={ ( value ) =>
+										page.setPageId( Number( value ) || 0 )
+									}
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
+								/>
+							</VStack>
+						) : null }
+						{ placement === 'new_page' ? (
+							<TextControl
+								label={ __(
+									'Page title',
 									'productboxes-mix-and-match-box-builder'
 								) }
-							</Button>
-						</div>
-					</VStack>
-				) : null }
+								value={ pageTitle }
+								onChange={ setPageTitle }
+								help={ sprintf(
+									/* translators: %s: Preview of a page path. */
+									__(
+										'Address: /%s/',
+										'productboxes-mix-and-match-box-builder'
+									),
+									slug
+								) }
+								__next40pxDefaultSize
+								__nextHasNoMarginBottom
+							/>
+						) : null }
+						{ placement === 'none' ? (
+							<VStack spacing={ 3 }>
+								<Text>
+									<code>{ shortcode }</code>
+								</Text>
+								<Text variant="muted">
+									{ __(
+										'Or add the ProductBoxes Box Builder block.',
+										'productboxes-mix-and-match-box-builder'
+									) }
+								</Text>
+								<div>
+									<Button
+										variant="secondary"
+										onClick={ copyShortcode }
+										__next40pxDefaultSize
+									>
+										{ __(
+											'Copy shortcode',
+											'productboxes-mix-and-match-box-builder'
+										) }
+									</Button>
+								</div>
+							</VStack>
+						) : null }
+					</>
+				) }
 
 				<ToggleGroupControl
 					label={ __(

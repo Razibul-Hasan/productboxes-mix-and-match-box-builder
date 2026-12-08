@@ -893,6 +893,178 @@
 	}
 }
 
+/* ---------- Frequently bought together ---------- */
+
+/* Sits in a product summary column, so it borrows the theme's font and colour and draws no card of its own. */
+.mmbb-root .mmbb-fbt {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	min-width: 0;
+	color: inherit;
+	font-family: inherit;
+}
+
+.mmbb-root .mmbb-fbt__title {
+	margin: 0;
+	color: inherit;
+	font-family: inherit;
+	font-size: var(--title-sm-font-size);
+	line-height: var(--title-sm-line-height);
+	font-weight: var(--title-sm-font-weight);
+}
+
+.mmbb-root .mmbb-fbt__list {
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mmbb-root .mmbb-fbt__row {
+	display: grid;
+	grid-template-columns: 24px 48px minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-3);
+	margin: 0;
+	padding: var(--space-3) 0;
+	border-bottom: 1px solid var(--line);
+}
+
+.mmbb-root .mmbb-fbt__lead {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.mmbb-root .mmbb-fbt__thumb {
+	display: block;
+	width: 48px;
+	height: 48px;
+	overflow: hidden;
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+}
+
+.mmbb-root .mmbb-fbt__thumb img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.mmbb-root .mmbb-fbt__info {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.mmbb-root .mmbb-fbt__name {
+	color: inherit;
+	font-size: var(--body-sm-font-size);
+	line-height: var(--body-sm-line-height);
+	overflow-wrap: anywhere;
+}
+
+.mmbb-root a.mmbb-fbt__name {
+	text-decoration: none;
+}
+
+.mmbb-root a.mmbb-fbt__name:hover,
+.mmbb-root a.mmbb-fbt__name:focus-visible {
+	text-decoration: underline;
+}
+
+.mmbb-root .mmbb-fbt__tag,
+.mmbb-root .mmbb-fbt__meta {
+	color: var(--ink-muted);
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+}
+
+.mmbb-root .mmbb-fbt__price {
+	font-size: var(--body-sm-font-size);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+/* An unticked row stays readable; only its picture and text step back. */
+.mmbb-root .mmbb-fbt__row.is-off .mmbb-fbt__thumb,
+.mmbb-root .mmbb-fbt__row.is-off .mmbb-fbt__info,
+.mmbb-root .mmbb-fbt__row.is-off .mmbb-fbt__price {
+	opacity: 0.6;
+}
+
+.mmbb-root .mmbb-fbt__footer {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.mmbb-root .mmbb-fbt__summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
+}
+
+.mmbb-root .mmbb-fbt__msg {
+	flex: 1 1 12em;
+	margin: 0;
+	color: inherit;
+	font-size: var(--body-sm-font-size);
+	line-height: var(--body-sm-line-height);
+}
+
+.mmbb-root .mmbb-fbt__summary .mmbb-price {
+	margin-left: auto;
+}
+
+.mmbb-root .mmbb-fbt__foot {
+	margin: 0;
+	color: var(--ink-muted);
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+	text-align: center;
+}
+
+/* Narrow column: the price drops under the name and the button takes the full width. */
+.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__row {
+	grid-template-columns: 24px 40px minmax(0, 1fr);
+	gap: var(--space-2) var(--space-3);
+}
+
+.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__thumb {
+	width: 40px;
+	height: 40px;
+}
+
+.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__price {
+	grid-column: 3;
+	text-align: left;
+}
+
+.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__summary {
+	flex-direction: column;
+	align-items: flex-start;
+}
+
+.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__summary .mmbb-price {
+	margin-left: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+	.mmbb-root .mmbb-fbt__row .mmbb-fbt__thumb,
+	.mmbb-root .mmbb-fbt__row .mmbb-fbt__info,
+	.mmbb-root .mmbb-fbt__row .mmbb-fbt__price {
+		transition: opacity 0.15s;
+	}
+}
+
 /* ---------- Bottom sheet ---------- */
 .mmbb-root .mmbb-drawer {
 	position: fixed;

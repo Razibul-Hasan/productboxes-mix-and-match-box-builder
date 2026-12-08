@@ -27,6 +27,7 @@ import { sizeTag, tierLabel, tierList } from '../shared/tiers';
 import { addBoxToCart } from './api';
 import CuratedSet from './CuratedSet';
 import Drawer from './Drawer';
+import FbtBlock from './FbtBlock';
 import FreeGift from './FreeGift';
 import Hero from './Hero';
 import { NARROW_BELOW, useContainerWidth } from './hooks';
@@ -125,8 +126,10 @@ function BuilderView( { payload, preview, navigate } ) {
 	const nowMs = Date.now() + offset;
 
 	const curated = config.type === 'curated';
+	// Frequently bought together sits under Add to cart on a product page: its own compact view.
+	const fbt = config.type === 'fbt';
 	// The step by step flow. A curated set is one list, so it keeps its own view.
-	const stepsFlow = config.design.flow === 'steps' && ! curated;
+	const stepsFlow = config.design.flow === 'steps' && ! curated && ! fbt;
 	const capacity = capacityFor( config, state.size );
 	const count = state.items.length;
 	const full = capacity > 0 && count >= capacity;
@@ -286,31 +289,48 @@ function BuilderView( { payload, preview, navigate } ) {
 		dispatch( { type: 'pickOption', productId: row.productId, id } );
 	}
 
-	async function submit() {
-		if ( preview || busy || count === 0 || over > 0 ) {
-			return;
-		}
+	// Sends the rows to the cart. Returns true when the shopper is on their way to it.
+	async function addToCart( { rows, size = 0, anchor } ) {
 		setBusy( true );
 		setError( '' );
 		const outcome = await addBoxToCart( {
 			cart: payload.cart,
 			campaignId: payload.id,
 			analyticsSession: payload.tracking ? analyticsSession() : '',
-			rows: cartRows( env, state ),
-			size: config.type === 'fixed' ? state.size : 0,
+			rows,
+			size,
 			gift: state.gift,
 			editKey: payload.edit ? payload.edit.key : '',
+			...( anchor ? { anchor } : {} ),
 		} );
 		if ( outcome.ok ) {
 			saveBox( payload.id, { ...state, items: [] } );
 			navigate( outcome.cartUrl );
-			return;
+			return true;
 		}
 		setError( outcome.message );
 		setBusy( false );
-		if ( narrow && showBar && ! stepsFlow ) {
+		return false;
+	}
+
+	async function submit() {
+		if ( preview || busy || count === 0 || over > 0 ) {
+			return;
+		}
+		const sent = await addToCart( {
+			rows: cartRows( env, state ),
+			size: config.type === 'fixed' ? state.size : 0,
+		} );
+		if ( ! sent && narrow && showBar && ! stepsFlow ) {
 			setDrawerOpen( true );
 		}
+	}
+
+	async function submitFbt( rows, anchor ) {
+		if ( preview || busy ) {
+			return;
+		}
+		await addToCart( { rows, anchor } );
 	}
 
 	const gift = (
@@ -634,7 +654,7 @@ function BuilderView( { payload, preview, navigate } ) {
 					'--mmbb-capacity': Math.max( 1, capacity ),
 				} }
 			>
-				{ view.showHero ? (
+				{ view.showHero && ! fbt ? (
 					<Hero
 						payload={ payload }
 						nowMs={ nowMs }
@@ -693,6 +713,20 @@ function BuilderView( { payload, preview, navigate } ) {
 					</CuratedSet>
 				) : null }
 
+				{ fbt ? (
+					<FbtBlock
+						payload={ payload }
+						env={ env }
+						decimals={ decimals }
+						convert={ convert }
+						narrow={ narrow }
+						busy={ busy }
+						preview={ preview }
+						error={ error }
+						onSubmit={ submitFbt }
+					/>
+				) : null }
+
 				{ stepsFlow ? (
 					<StepFlow
 						payload={ payload }
@@ -727,7 +761,7 @@ function BuilderView( { payload, preview, navigate } ) {
 					/>
 				) : null }
 
-				{ ! curated && ! stepsFlow ? (
+				{ ! curated && ! fbt && ! stepsFlow ? (
 					<>
 						<div
 							className={ `mmbb-builder__layout${

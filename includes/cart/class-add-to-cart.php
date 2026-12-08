@@ -74,13 +74,16 @@ final class Add_To_Cart {
 		if ( false === $edit_key ) {
 			$this->fail( 'invalid_box' );
 		}
-		$gift     = $this->read_gift( $campaign['config'] );
+		$gift = $this->read_gift( $campaign['config'] );
+		// The product page a frequently-bought-together box was built on. Other boxes ignore it.
+		$anchor   = 'fbt' === $campaign['config']['type'] && isset( $_POST['anchor'] ) ? absint( wp_unslash( $_POST['anchor'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
 		$resolved = Box_Resolver::resolve(
 			$campaign,
 			$this->read_items(),
 			array(
 				'size'      => isset( $_POST['size'] ) ? absint( wp_unslash( $_POST['size'] ) ) : 0, // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
 				'gift_wrap' => $gift['enabled'],
+				'anchor'    => $anchor,
 			),
 			$edit_key
 		);
@@ -88,7 +91,7 @@ final class Add_To_Cart {
 			$this->fail( $resolved['error'] );
 		}
 
-		$box         = $this->build_box( $campaign, $resolved, $gift );
+		$box         = $this->build_box( $campaign, $resolved, $gift, $anchor );
 		$box['mode'] = 'items' === Settings::get( 'cart_display' ) ? 'items' : 'bundle';
 
 		$container_id = Container_Products::ensure( $campaign['id'] );
@@ -155,9 +158,10 @@ final class Add_To_Cart {
 	 * @param array $campaign Campaign.
 	 * @param array $resolved Result of Box_Resolver::resolve().
 	 * @param array $gift     { enabled, message }.
+	 * @param int   $anchor   Product page a frequently-bought-together box was built on, or 0.
 	 * @return array
 	 */
-	private function build_box( array $campaign, array $resolved, array $gift ) {
+	private function build_box( array $campaign, array $resolved, array $gift, $anchor = 0 ) {
 		$size = 'fixed' === $campaign['config']['type'] && isset( $resolved['quote']['tier']['qty'] ) ? (int) $resolved['quote']['tier']['qty'] : 0;
 
 		$sorted = $resolved['items'];
@@ -172,7 +176,7 @@ final class Add_To_Cart {
 			$hash_source[] = array( $item['product_id'], $item['variation_id'], $item['qty'] );
 		}
 
-		return array(
+		$box = array(
 			'campaign_id' => (int) $campaign['id'],
 			'items'       => $resolved['items'],
 			'size'        => $size,
@@ -181,6 +185,11 @@ final class Add_To_Cart {
 			'free_gift'   => $resolved['free_gift'],
 			'hash'        => md5( wp_json_encode( array( $campaign['id'], $hash_source, $size, $gift ) ) ),
 		);
+		if ( 'fbt' === $campaign['config']['type'] ) {
+			// The cart checks the box against this page's item again whenever it reprices.
+			$box['anchor'] = (int) $anchor;
+		}
+		return $box;
 	}
 
 	/**
