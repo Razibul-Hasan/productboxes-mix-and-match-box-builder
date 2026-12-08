@@ -6,7 +6,7 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import {
 	BoxPanel,
 	BoxSizePicker,
@@ -37,6 +37,7 @@ import {
 	emptyState,
 	expand,
 	limitFor,
+	overBy,
 	priceBox,
 	reducer,
 	restore,
@@ -124,6 +125,8 @@ function BuilderView( { payload, preview, navigate } ) {
 	const capacity = capacityFor( config, state.size );
 	const count = state.items.length;
 	const full = capacity > 0 && count >= capacity;
+	// Picks beyond a smaller size the shopper switched to. The box can't go to the cart until 0.
+	const over = overBy( env, state );
 	const result = priceBox( env, state, decimals );
 
 	// Keep the box in progress, so a reload keeps the picks.
@@ -234,11 +237,24 @@ function BuilderView( { payload, preview, navigate } ) {
 		: result.subtotal;
 	const total = result.valid ? result.total : result.subtotal;
 	const editing = Boolean( payload.edit );
-	const ctaLabel =
+	const overLabel = sprintf(
+		/* translators: %d: Number of items to take out of the box. */
+		_n(
+			'Remove %d item to continue',
+			'Remove %d items to continue',
+			over,
+			'productboxes-mix-and-match-box-builder'
+		),
+		over
+	);
+	let ctaLabel =
 		settings.ctaLabel ||
 		( editing
 			? __( 'Update your box', 'productboxes-mix-and-match-box-builder' )
 			: undefined );
+	if ( over > 0 ) {
+		ctaLabel = overLabel;
+	}
 
 	const forcePanel = [ 'pastel', 'editorial', 'split' ].includes( template );
 	const forceBar = [ 'night', 'compact' ].includes( template );
@@ -251,7 +267,7 @@ function BuilderView( { payload, preview, navigate } ) {
 	);
 
 	async function submit() {
-		if ( preview || busy || count === 0 ) {
+		if ( preview || busy || count === 0 || over > 0 ) {
 			return;
 		}
 		setBusy( true );
@@ -355,7 +371,7 @@ function BuilderView( { payload, preview, navigate } ) {
 			subtotal={ subtotal }
 			total={ total }
 			ctaLabel={ ctaLabel }
-			ctaDisabled={ preview }
+			ctaDisabled={ preview || over > 0 }
 			ctaLoading={ busy }
 			onCheckout={ submit }
 			onRemove={ ( index ) => dispatch( { type: 'removeAt', index } ) }
@@ -375,7 +391,7 @@ function BuilderView( { payload, preview, navigate } ) {
 	const sizes = config.type === 'fixed' ? config.sizes : [];
 	// A single size is already chosen, so there is nothing to pick.
 	const showSizes = sizes.length > 1;
-	const step = full ? 2 : 1;
+	const step = full && ! over ? 2 : 1;
 
 	return (
 		<TemplateRenderer
@@ -491,6 +507,29 @@ function BuilderView( { payload, preview, navigate } ) {
 												  ),
 									} ) ) }
 								/>
+								<div role="status">
+									{ over > 0 ? (
+										<Notice
+											tone="warning"
+											title={ sprintf(
+												/* translators: 1: Number of items to take out, 2: Box size. */
+												_n(
+													'Remove %1$d item to fit a box of %2$d',
+													'Remove %1$d items to fit a box of %2$d',
+													over,
+													'productboxes-mix-and-match-box-builder'
+												),
+												over,
+												capacity
+											) }
+										>
+											{ __(
+												'Your picks are kept. Take some out, or pick a bigger box.',
+												'productboxes-mix-and-match-box-builder'
+											) }
+										</Notice>
+									) : null }
+								</div>
 								<p className="mmbb-builder__step">
 									{ __(
 										'Step 2',
@@ -677,7 +716,7 @@ function BuilderView( { payload, preview, navigate } ) {
 							total={ total }
 							compareAt={ result.discount > 0 ? subtotal : null }
 							ctaLabel={ ctaLabel }
-							ctaDisabled={ preview }
+							ctaDisabled={ preview || over > 0 }
 							ctaLoading={ busy }
 							onOpen={ () => setDrawerOpen( true ) }
 							onCheckout={ submit }

@@ -288,6 +288,39 @@ it( 'asks for a box size when there is more than one', () => {
 	expect( screen.getByText( 'Pick a box size' ) ).toBeTruthy();
 } );
 
+it( 'keeps the picks when a smaller size is chosen and blocks the cart until they fit', () => {
+	render( <Builder payload={ fixedPayload( [ size( 2 ), size( 4 ) ] ) } /> );
+	const [ small, big ] = screen.getAllByRole( 'radio' );
+
+	fireEvent.click( big );
+	fireEvent.click( addButtons()[ 0 ] );
+	fireEvent.click( addButtons()[ 0 ] );
+	screen
+		.getAllByRole( 'button', { name: 'Increase' } )
+		.forEach( ( button ) => fireEvent.click( button ) );
+	expect(
+		screen.getByRole( 'button', { name: /add box to cart/i } ).disabled
+	).toBe( false );
+
+	fireEvent.click( small );
+	expect(
+		screen.getByText( 'Remove 2 items to fit a box of 2' )
+	).toBeTruthy();
+	const blocked = screen.getByRole( 'button', {
+		name: /remove 2 items to continue/i,
+	} );
+	expect( blocked.disabled ).toBe( true );
+	fireEvent.click( blocked );
+	expect( addBoxToCart ).not.toHaveBeenCalled();
+
+	// Nothing was lost: the bigger size takes the same picks again.
+	fireEvent.click( big );
+	expect( screen.queryByText( /to fit a box of/ ) ).toBeNull();
+	expect(
+		screen.getByRole( 'button', { name: /add box to cart/i } ).disabled
+	).toBe( false );
+} );
+
 it( 'skips the box size step when there is only one size', () => {
 	render( <Builder payload={ fixedPayload( [ size( 2 ) ] ) } /> );
 	expect( screen.queryByText( 'Pick a box size' ) ).toBeNull();

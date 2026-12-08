@@ -2,6 +2,7 @@ import {
 	countdownEnd,
 	createEnv,
 	emptyState,
+	overBy,
 	reducer,
 	restore,
 	tierReached,
@@ -126,7 +127,7 @@ describe( 'builder reducer', () => {
 		expect( s.items ).toEqual( [ 2 ] );
 	} );
 
-	it( 'trims the box when a smaller size is chosen', () => {
+	it( 'keeps the picks when a smaller size is chosen and reports the overflow', () => {
 		const env = createEnv(
 			payload( {
 				type: 'fixed',
@@ -148,9 +149,55 @@ describe( 'builder reducer', () => {
 			{ type: 'add', id: 3 }
 		);
 		expect( s.items ).toHaveLength( 4 );
+		expect( overBy( env, s ) ).toBe( 0 );
+
 		s = run( env, s, { type: 'setSize', size: 2 } );
+		expect( s.size ).toBe( 2 );
+		expect( s.items ).toEqual( [ 1, 2, 3, 3 ] );
+		expect( overBy( env, s ) ).toBe( 2 );
+
+		// Nothing more fits until the box is back within its size.
+		expect( run( env, s, { type: 'add', id: 1 } ).items ).toHaveLength( 4 );
+		s = run( env, s, { type: 'setQty', id: 3, qty: 0 } );
 		expect( s.items ).toEqual( [ 1, 2 ] );
-		expect( run( env, s, { type: 'setSize', size: 7 } ).size ).toBe( 2 );
+		expect( overBy( env, s ) ).toBe( 0 );
+
+		// Back to the bigger size: nothing was lost on the way.
+		s = run(
+			env,
+			s,
+			{ type: 'add', id: 3 },
+			{ type: 'setSize', size: 4 },
+			{ type: 'add', id: 3 }
+		);
+		expect( s.items ).toEqual( [ 1, 2, 3 ] );
+		expect( run( env, s, { type: 'setSize', size: 7 } ).size ).toBe( 4 );
+	} );
+
+	it( 'never reports an overflow for a box within its capacity', () => {
+		const env = createEnv( payload() );
+		const s = run(
+			env,
+			emptyState( env ),
+			{ type: 'add', id: 1 },
+			{ type: 'add', id: 2 }
+		);
+		expect( overBy( env, s ) ).toBe( 0 );
+	} );
+
+	it( 'restores a saved box that is over its size by keeping what fits', () => {
+		const env = createEnv(
+			payload( {
+				type: 'fixed',
+				sizes: [
+					{ qty: 2, discount_type: 'percent', value: 5 },
+					{ qty: 4, discount_type: 'percent', value: 10 },
+				],
+			} )
+		);
+		const s = restore( env, { items: [ 1, 2, 3 ], size: 2, gift: null } );
+		expect( s.items ).toEqual( [ 1, 2 ] );
+		expect( overBy( env, s ) ).toBe( 0 );
 	} );
 
 	it( 'keeps only the gift options the campaign offers', () => {

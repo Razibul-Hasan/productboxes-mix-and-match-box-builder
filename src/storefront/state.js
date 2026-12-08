@@ -58,6 +58,22 @@ export function capacityFor( config, size ) {
 }
 
 /**
+ * How many items the box holds beyond its capacity. Only a Fixed box can go over,
+ * when the shopper switches to a smaller size; the box can't be added to the cart
+ * until this is 0.
+ *
+ * @param {Object} env   Environment from createEnv().
+ * @param {Object} state Builder state.
+ * @return {number} Items to remove, 0 when the box fits.
+ */
+export function overBy( env, state ) {
+	return Math.max(
+		0,
+		state.items.length - capacityFor( env.config, state.size )
+	);
+}
+
+/**
  * The most of one product the box may hold. Mirrors Box_Rules::limit_for() and
  * adds the stock the page knows about.
  *
@@ -247,7 +263,8 @@ export function reducer( state, action, env ) {
 			) {
 				return state;
 			}
-			return { ...state, size, items: state.items.slice( 0, size ) };
+			// Keep every pick: the shopper chooses what to take out (see overBy()).
+			return { ...state, size };
 		}
 		case 'gift':
 			return {
