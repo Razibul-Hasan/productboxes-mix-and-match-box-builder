@@ -501,8 +501,17 @@ final class Cart_Lines {
 		if ( ! empty( $box['gift']['enabled'] ) && ! empty( $quote['fee'] ) ) {
 			$rows[ __( 'Gift wrap', 'productboxes-mix-and-match-box-builder' ) ] = Box_Text::money( $quote['fee'] );
 		}
+		if ( ! empty( $box['gift']['to'] ) ) {
+			$rows[ __( 'Gift to', 'productboxes-mix-and-match-box-builder' ) ] = $box['gift']['to'];
+		}
+		if ( ! empty( $box['gift']['from'] ) ) {
+			$rows[ __( 'Gift from', 'productboxes-mix-and-match-box-builder' ) ] = $box['gift']['from'];
+		}
 		if ( ! empty( $box['gift']['message'] ) ) {
 			$rows[ __( 'Gift message', 'productboxes-mix-and-match-box-builder' ) ] = $box['gift']['message'];
+		}
+		if ( ! empty( $box['gift']['hide_prices'] ) ) {
+			$rows[ __( 'Packing slip', 'productboxes-mix-and-match-box-builder' ) ] = __( 'Prices hidden', 'productboxes-mix-and-match-box-builder' );
 		}
 		if ( ! empty( $box['free_gift']['name'] ) ) {
 			$rows[ __( 'Free gift', 'productboxes-mix-and-match-box-builder' ) ] = $box['free_gift']['name'];

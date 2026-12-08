@@ -59,6 +59,15 @@ function form( {
 	if ( gift.enabled ) {
 		body.append( 'gift[enabled]', '1' );
 	}
+	if ( gift.to ) {
+		body.append( 'gift[to]', gift.to );
+	}
+	if ( gift.from ) {
+		body.append( 'gift[from]', gift.from );
+	}
+	if ( gift.hide_prices ) {
+		body.append( 'gift[hide_prices]', '1' );
+	}
 	if ( gift.message ) {
 		body.append( 'gift[message]', gift.message );
 	}

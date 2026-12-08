@@ -25,6 +25,9 @@ final class Order_Boxes {
 	/** Order meta that marks an order holding a box. */
 	const META_ORDER = '_mmbb_has_box';
 
+	/** Order meta: 'yes' when a box asked for a packing slip without prices. */
+	const META_HIDE_PRICES = '_mmbb_hide_prices';
+
 	/** Hidden line item meta: how many of the line's boxes a refund has restocked. */
 	const META_RESTOCKED = '_mmbb_boxes_restocked';
 
@@ -54,6 +57,9 @@ final class Order_Boxes {
 			'discount'  => __( 'Box discount', 'productboxes-mix-and-match-box-builder' ),
 			'contents'  => __( 'Contents', 'productboxes-mix-and-match-box-builder' ),
 			'gift'      => __( 'Gift message', 'productboxes-mix-and-match-box-builder' ),
+			'gift_to'   => __( 'Gift to', 'productboxes-mix-and-match-box-builder' ),
+			'gift_from' => __( 'Gift from', 'productboxes-mix-and-match-box-builder' ),
+			'packing'   => __( 'Packing slip', 'productboxes-mix-and-match-box-builder' ),
 			'free_gift' => __( 'Free gift', 'productboxes-mix-and-match-box-builder' ),
 		);
 	}
@@ -89,8 +95,17 @@ final class Order_Boxes {
 			$item->add_meta_data( $labels['discount'], $discount, true );
 		}
 		$item->add_meta_data( $labels['contents'], Box_Text::contents( $box['items'] ), true );
+		if ( ! empty( $box['gift']['to'] ) ) {
+			$item->add_meta_data( $labels['gift_to'], $box['gift']['to'], true );
+		}
+		if ( ! empty( $box['gift']['from'] ) ) {
+			$item->add_meta_data( $labels['gift_from'], $box['gift']['from'], true );
+		}
 		if ( ! empty( $box['gift']['message'] ) ) {
 			$item->add_meta_data( $labels['gift'], $box['gift']['message'], true );
+		}
+		if ( ! empty( $box['gift']['hide_prices'] ) ) {
+			$item->add_meta_data( $labels['packing'], __( 'Prices hidden', 'productboxes-mix-and-match-box-builder' ), true );
 		}
 		if ( ! empty( $box['free_gift']['name'] ) ) {
 			$item->add_meta_data( $labels['free_gift'], $box['free_gift']['name'], true );
@@ -99,6 +114,10 @@ final class Order_Boxes {
 
 		if ( $order instanceof \WC_Order ) {
 			$order->update_meta_data( self::META_ORDER, 1 );
+			// One flag for the whole order, so packing slip tools and custom code can find it.
+			if ( ! empty( $box['gift']['hide_prices'] ) ) {
+				$order->update_meta_data( self::META_HIDE_PRICES, 'yes' );
+			}
 		}
 		// The first order with a box counts as the setup checklist's test order.
 		if ( ! get_option( 'mmbb_setup_test_done' ) ) {

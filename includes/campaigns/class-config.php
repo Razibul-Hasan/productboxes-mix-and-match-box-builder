@@ -28,6 +28,7 @@ final class Config {
 	const THEMES           = array( 'light', 'dark', 'custom' );
 	const LADDERS          = array( 'default', 'custom' );
 	const COUNTDOWNS       = array( 'default', 'custom' );
+	const FLOWS            = array( 'page', 'steps' );
 	const DESIGN_TEMPLATES = array( 'spotlight', 'clean', 'steps', 'gift', 'bold', 'pastel', 'editorial', 'night', 'split', 'compact' );
 	const DESIGN_FONTS     = array( '', 'theme', 'bricolage-grotesque', 'inter-tight', 'plus-jakarta-sans', 'fraunces', 'dm-sans', 'outfit', 'inter', 'space-grotesk', 'figtree', 'system' );
 	/** Discount ladder colours: the top step, the next step to unlock and the other steps. */
@@ -91,6 +92,11 @@ final class Config {
 			),
 			'extras'               => array(
 				'gift_message' => false,
+				// Asked with the gift message: who the gift is to and from, and a no-prices packing slip.
+				'gift_note'    => array(
+					'names'       => false,
+					'hide_prices' => false,
+				),
 				'gift_wrap'    => array(
 					'enabled' => false,
 					'fee'     => 0,
@@ -127,6 +133,8 @@ final class Config {
 				'countdown_bg'     => '#ffd23f',
 				'countdown_text'   => '#141414',
 				'template'         => 'spotlight',
+				// page: everything on one page. steps: box, gifts, note and review, one step at a time.
+				'flow'             => 'page',
 				'sync_theme'       => false,
 				'colors'           => array_fill_keys( array( 'accent', 'button_text', 'background', 'surface', 'text', 'muted', 'savings' ), '' ),
 				'typography'       => array(
@@ -523,8 +531,13 @@ final class Config {
 	private static function sanitize_extras( array $in, array $base, $capacity ) {
 		$wrap = self::section( $in, 'gift_wrap' );
 		$free = self::section( $in, 'free_gift' );
+		$note = self::section( $in, 'gift_note' );
 		return array(
 			'gift_message' => self::bool( self::pick( $in, 'gift_message', $base['gift_message'] ), $base['gift_message'] ),
+			'gift_note'    => array(
+				'names'       => self::bool( self::pick( $note, 'names', $base['gift_note']['names'] ), $base['gift_note']['names'] ),
+				'hide_prices' => self::bool( self::pick( $note, 'hide_prices', $base['gift_note']['hide_prices'] ), $base['gift_note']['hide_prices'] ),
+			),
 			'gift_wrap'    => array(
 				'enabled' => self::bool( self::pick( $wrap, 'enabled', $base['gift_wrap']['enabled'] ), $base['gift_wrap']['enabled'] ),
 				'fee'     => self::money( self::pick( $wrap, 'fee', $base['gift_wrap']['fee'] ) ),
@@ -570,6 +583,7 @@ final class Config {
 		$out['countdown_text'] = self::hex( $in, 'countdown_text', $base );
 
 		$out['template']   = self::enum( self::pick( $in, 'template', $base['template'] ), self::DESIGN_TEMPLATES, $base['template'] );
+		$out['flow']       = self::enum( self::pick( $in, 'flow', $base['flow'] ), self::FLOWS, $base['flow'] );
 		$out['sync_theme'] = self::bool( self::pick( $in, 'sync_theme', $base['sync_theme'] ), $base['sync_theme'] );
 
 		$colors = self::section( $in, 'colors' );

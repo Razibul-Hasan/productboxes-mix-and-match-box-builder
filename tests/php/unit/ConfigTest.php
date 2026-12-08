@@ -532,6 +532,30 @@ class ConfigTest extends TestCase {
 		$this->assertSame( array(), Config::validate( Config::sanitize( $input ) ), 'Category lists are not counted.' );
 	}
 
+	/** The step-by-step flow and the gift note options are opt-in. */
+	public function test_flow_and_gift_note() {
+		$config = Config::sanitize( array() );
+		$this->assertSame( 'page', $config['design']['flow'] );
+		$this->assertSame(
+			array(
+				'names'       => false,
+				'hide_prices' => false,
+			),
+			$config['extras']['gift_note']
+		);
+
+		$config = Config::sanitize(
+			array(
+				'design' => array( 'flow' => 'steps' ),
+				'extras' => array( 'gift_note' => array( 'names' => '1' ) ),
+			)
+		);
+		$this->assertSame( 'steps', $config['design']['flow'] );
+		$this->assertTrue( $config['extras']['gift_note']['names'] );
+		$this->assertFalse( $config['extras']['gift_note']['hide_prices'] );
+		$this->assertSame( 'page', Config::sanitize( array( 'design' => array( 'flow' => 'wizard' ) ) )['design']['flow'] );
+	}
+
 	/** A curated set keeps its discount and only required ids that are in the product list. */
 	public function test_curated_set() {
 		$this->assertSame(

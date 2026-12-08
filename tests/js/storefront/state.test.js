@@ -213,7 +213,42 @@ describe( 'builder reducer', () => {
 			type: 'gift',
 			gift: { enabled: true, message: 'hi' },
 		} );
-		expect( s.gift ).toEqual( { enabled: true, message: '' } );
+		expect( s.gift ).toEqual( {
+			enabled: true,
+			message: '',
+			to: '',
+			from: '',
+			hide_prices: false,
+		} );
+	} );
+
+	it( 'keeps gift note names and hides prices by default when offered', () => {
+		const extras = {
+			gift_message: true,
+			gift_note: { names: true, hide_prices: true },
+			gift_wrap: { enabled: false, fee: 0 },
+		};
+		const env = createEnv( payload( { extras } ) );
+		let s = run( env, emptyState( env ), {
+			type: 'gift',
+			gift: { to: 'Sara', from: 'R'.repeat( 60 ), message: 'Hi' },
+		} );
+		expect( s.gift.to ).toBe( 'Sara' );
+		expect( s.gift.from ).toHaveLength( 40 );
+		expect( s.gift.hide_prices ).toBe( true );
+		s = run( env, s, { type: 'gift', gift: { hide_prices: false } } );
+		expect( s.gift.hide_prices ).toBe( false );
+
+		// Without the names option, To and From are dropped.
+		const plain = createEnv(
+			payload( { extras: { ...extras, gift_note: { names: false } } } )
+		);
+		const p = run( plain, emptyState( plain ), {
+			type: 'gift',
+			gift: { to: 'Sara' },
+		} );
+		expect( p.gift.to ).toBe( '' );
+		expect( p.gift.hide_prices ).toBe( false );
 	} );
 
 	it( 'restores saved picks and drops what is no longer allowed', () => {

@@ -13,6 +13,9 @@ defined( 'ABSPATH' ) || exit;
 
 /** Format visible box metadata and apply email privacy preferences. */
 final class Order_Display {
+	/** Box meta types, in the order they are shown. Gift notes follow the gift message's email rules. */
+	const TYPES = array( 'discount', 'contents', 'gift_to', 'gift_from', 'gift', 'packing' );
+
 	/**
 	 * The email currently rendering, or null outside an email order table.
 	 *
@@ -70,7 +73,7 @@ final class Order_Display {
 		$types = array();
 		$saved = json_decode( (string) $item->get_meta( Order_Boxes::META_LABELS ), true );
 		foreach ( array( Order_Boxes::labels(), is_array( $saved ) ? $saved : array() ) as $labels ) {
-			foreach ( array( 'discount', 'contents', 'gift' ) as $type ) {
+			foreach ( self::TYPES as $type ) {
 				if ( isset( $labels[ $type ] ) && is_string( $labels[ $type ] ) && '' !== $labels[ $type ] ) {
 					$types[ $labels[ $type ] ] = $type;
 				}
@@ -88,7 +91,7 @@ final class Order_Display {
 			if ( 'contents' === $type && null !== $this->email_context && ! Settings::get( 'email_list_items' ) ) {
 				continue;
 			}
-			if ( 'gift' === $type && null !== $this->email_context && ( ! Settings::get( 'email_gift_message' ) || ! $this->email_context['gift'] ) ) {
+			if ( in_array( $type, array( 'gift', 'gift_to', 'gift_from', 'packing' ), true ) && null !== $this->email_context && ( ! Settings::get( 'email_gift_message' ) || ! $this->email_context['gift'] ) ) {
 				continue;
 			}
 
@@ -102,7 +105,7 @@ final class Order_Display {
 			$ordered[ $type ] = array( $id, $meta );
 		}
 
-		foreach ( array( 'discount', 'contents', 'gift' ) as $type ) {
+		foreach ( self::TYPES as $type ) {
 			if ( isset( $ordered[ $type ] ) ) {
 				$other[ $ordered[ $type ][0] ] = $ordered[ $type ][1];
 			}

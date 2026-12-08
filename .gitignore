@@ -93,3 +93,7 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
+
+# Local planning notes and reference screenshots (not part of the plugin)
+/docs/
+/kitenzo-bundle-screenshots/

@@ -23,6 +23,9 @@ final class Add_To_Cart {
 	/** Longest gift message kept, in characters. */
 	const MAX_MESSAGE = 200;
 
+	/** Most characters of a To or From name on a gift note. */
+	const MAX_NAME = 40;
+
 	/** Register the WooCommerce AJAX action. */
 	public function register() {
 		add_action( 'wc_ajax_mmbb_add_box', array( $this, 'handle_add' ) );
@@ -205,7 +208,7 @@ final class Add_To_Cart {
 	 * Read the gift options, keeping only what the campaign offers.
 	 *
 	 * @param array $config Campaign config.
-	 * @return array { enabled: bool, message: string }.
+	 * @return array { enabled: bool, message: string, to: string, from: string, hide_prices: bool }.
 	 */
 	private function read_gift( array $config ) {
 		$raw = isset( $_POST['gift'] ) && is_array( $_POST['gift'] ) ? wp_unslash( $_POST['gift'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Verified above; each field is sanitized below.
@@ -215,9 +218,20 @@ final class Add_To_Cart {
 		if ( ! empty( $config['extras']['gift_message'] ) && isset( $raw['message'] ) && is_scalar( $raw['message'] ) ) {
 			$message = mb_substr( sanitize_textarea_field( (string) $raw['message'] ), 0, self::MAX_MESSAGE );
 		}
+		$note  = isset( $config['extras']['gift_note'] ) ? $config['extras']['gift_note'] : array();
+		$names = ! empty( $config['extras']['gift_message'] ) && ! empty( $note['names'] );
+		$name  = static function ( $key ) use ( $raw, $names ) {
+			if ( ! $names || ! isset( $raw[ $key ] ) || ! is_scalar( $raw[ $key ] ) ) {
+				return '';
+			}
+			return mb_substr( sanitize_text_field( (string) $raw[ $key ] ), 0, self::MAX_NAME );
+		};
 		return array(
-			'enabled' => $wants_wrap && ! empty( $config['extras']['gift_wrap']['enabled'] ),
-			'message' => $message,
+			'enabled'     => $wants_wrap && ! empty( $config['extras']['gift_wrap']['enabled'] ),
+			'message'     => $message,
+			'to'          => $name( 'to' ),
+			'from'        => $name( 'from' ),
+			'hide_prices' => ! empty( $note['hide_prices'] ) && isset( $raw['hide_prices'] ) && rest_sanitize_boolean( $raw['hide_prices'] ),
 		);
 	}
 

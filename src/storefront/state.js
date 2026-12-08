@@ -140,16 +140,24 @@ export function expand( rows ) {
 
 const NO_GIFT = { enabled: false, message: '' };
 
+/** Most characters of a To or From name; the server cuts at the same length. */
+export const MAX_GIFT_NAME = 40;
+
 /**
- * Keep only the gift options the campaign offers.
+ * Keep only the gift options the campaign offers. To and From go with the gift
+ * message; "hide prices" starts on when the campaign offers it.
  *
  * @param {Object} config Public campaign config.
- * @param {Object} gift   Wanted { enabled, message }.
+ * @param {Object} gift   Wanted { enabled, message, to, from, hide_prices }.
  * @return {Object} Allowed gift options.
  */
 export function cleanGift( config, gift ) {
 	const wanted = gift || NO_GIFT;
 	const extras = config.extras || {};
+	const note = extras.gift_note || {};
+	const names = Boolean( extras.gift_message && note.names );
+	const name = ( value ) =>
+		names ? String( value || '' ).slice( 0, MAX_GIFT_NAME ) : '';
 	return {
 		enabled: Boolean(
 			wanted.enabled && extras.gift_wrap && extras.gift_wrap.enabled
@@ -157,6 +165,12 @@ export function cleanGift( config, gift ) {
 		message: extras.gift_message
 			? String( wanted.message || '' ).slice( 0, 200 )
 			: '',
+		to: name( wanted.to ),
+		from: name( wanted.from ),
+		hide_prices: Boolean(
+			note.hide_prices &&
+				( wanted.hide_prices === undefined || wanted.hide_prices )
+		),
 	};
 }
 

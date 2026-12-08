@@ -836,6 +836,46 @@ class CartBoxTest extends \WP_UnitTestCase {
 		$this->assertSame( 'duplicate', $result['data']['code'] );
 	}
 
+	/** To, From and a no-prices packing slip are kept only when the campaign asks for them. */
+	public function test_gift_note_names_and_packing_slip() {
+		$gift = array(
+			'gift' => array(
+				'message'     => 'Happy birthday',
+				'to'          => '  Sara <b>S</b> ',
+				'from'        => str_repeat( 'R', 60 ),
+				'hide_prices' => '1',
+			),
+		);
+
+		$this->add( $gift );
+		$box = $this->box_line()['mmbb_box'];
+		$this->assertSame( '', $box['gift']['to'], 'Names are off by default.' );
+		$this->assertFalse( $box['gift']['hide_prices'] );
+		WC()->cart->empty_cart();
+
+		$this->repo->save(
+			$this->campaign['id'],
+			array(
+				'extras' => array(
+					'gift_note' => array(
+						'names'       => true,
+						'hide_prices' => true,
+					),
+				),
+			)
+		);
+		$this->add( $gift );
+		$box = $this->box_line()['mmbb_box'];
+		$this->assertSame( 'Sara S', $box['gift']['to'] );
+		$this->assertSame( 40, mb_strlen( $box['gift']['from'] ) );
+		$this->assertTrue( $box['gift']['hide_prices'] );
+
+		$order = $this->order_from_cart();
+		$this->assertSame( 'yes', $order->get_meta( Order_Boxes::META_HIDE_PRICES ) );
+		$item = current( $order->get_items() );
+		$this->assertSame( 'Sara S', $item->get_meta( Order_Boxes::labels()['gift_to'] ) );
+	}
+
 	/** Sibling variations must not each claim all of their parent's shared stock. */
 	public function test_variations_share_their_parents_stock_limit() {
 		$parent = new \WC_Product_Variable();
