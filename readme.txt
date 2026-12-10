@@ -131,7 +131,7 @@ Yes. ProductBoxes works with classic and block-based Cart and Checkout experienc
 
 = Does ProductBoxes work with multi-currency stores? =
 
-ProductBoxes supports **WooPayments Multi-Currency**, including shopper-currency pricing in the cart. Compatibility with other currency-switching plugins is not specified here.
+ProductBoxes supports **WooPayments Multi-Currency**, **CURCY – Multi Currency for WooCommerce** and **FOX – Currency Switcher (WOOCS)**, including shopper-currency pricing in the cart. Box prices are converted once, at the shopper's rate. Other currency-switching plugins have not been tested.
 
 = Can I include virtual or downloadable products in a box? =
 

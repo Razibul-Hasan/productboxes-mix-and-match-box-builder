@@ -9,6 +9,7 @@ namespace MixMax\BoxBuilder\Compatibility\Themes;
 
 use MixMax\BoxBuilder\Campaigns\Page_Content;
 use MixMax\BoxBuilder\Compatibility\Integration;
+use MixMax\BoxBuilder\Compatibility\Sticky_Header;
 use MixMax\BoxBuilder\Storefront\Storefront;
 
 defined( 'ABSPATH' ) || exit;
@@ -235,7 +236,7 @@ final class Divi extends Integration {
 			// While the drawer is open, lift the Divi wrappers it sits in over the header too.
 			. $body . ' :is(' . $wrappers . '):has(.mmbb-drawer){z-index:100001!important}'
 			// Keep the sticky summary clear of the fixed header. The script below measures it.
-			. $body . ' .mmbb-root .mmbb-builder__aside{top:calc(var(--space-4) + var(--mmbb-divi-header,0px))}'
+			. Sticky_Header::offset_rule( $body, '--mmbb-divi-header' )
 			// The empty paragraphs a Text module leaves around the shortcode.
 			. $body . ' p:empty:has(+.mmbb-root.mmbb-builder),' . $body . ' .mmbb-root.mmbb-builder+p:empty{display:none}'
 			// Divi does not clip sideways overflow, so anything past the box's edge (a long word or

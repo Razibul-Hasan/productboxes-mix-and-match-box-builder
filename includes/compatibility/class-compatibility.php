@@ -33,14 +33,48 @@ final class Compatibility {
 			// Plugins.
 			Plugins\Woo_Payments::class,
 			Plugins\Siteground_Optimizer::class,
+			// Currency switchers.
+			Plugins\Curcy::class,
+			Plugins\Woocs::class,
+			// Pricing, discounts, add-ons and quantity rules.
+			Plugins\Woo_Discount_Rules::class,
+			Plugins\Advanced_Dynamic_Pricing::class,
+			Plugins\Ppom::class,
+			Plugins\Wholesale_Prices::class,
+			Plugins\B2bking::class,
+			Plugins\Smart_Coupons::class,
+			Plugins\Minmax_Quantity::class,
+			// Carts and checkout.
+			Plugins\Xootix_Side_Cart::class,
+			Plugins\Funnelkit_Cart::class,
+			Plugins\Cartflows::class,
+			Plugins\Cart_Abandonment_Recovery::class,
+			// Orders and shipping.
+			Plugins\Shipstation::class,
+			Plugins\Order_Status_Control::class,
+			Plugins\Yaymail::class,
+			// Caching, optimization and security.
+			Plugins\Litespeed_Cache::class,
+			Plugins\Autoptimize::class,
+			Plugins\W3_Total_Cache::class,
+			Plugins\Cloudflare::class,
+			Plugins\Wp_Rocket::class,
+			Plugins\Rest_Guards::class,
 			// Themes.
 			Themes\Generic::class,
+			Themes\Page_Frames::class,
 			Themes\Astra::class,
 			Themes\Blocksy::class,
 			Themes\Divi::class,
 			Themes\Elastra::class,
 			Themes\Extendable::class,
 			Themes\Inspiro::class,
+			Themes\Twenty_Twenty_One::class,
+			Themes\Twenty_Ten::class,
+			Themes\Twenty_Sixteen::class,
+			Themes\Flatsome::class,
+			Themes\Woodmart::class,
+			Themes\Bricks::class,
 		);
 	}
 

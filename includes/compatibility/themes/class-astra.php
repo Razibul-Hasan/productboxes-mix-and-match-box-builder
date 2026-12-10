@@ -8,6 +8,7 @@
 namespace MixMax\BoxBuilder\Compatibility\Themes;
 
 use MixMax\BoxBuilder\Compatibility\Integration;
+use MixMax\BoxBuilder\Compatibility\Page_Frame;
 use MixMax\BoxBuilder\Storefront\Storefront;
 
 defined( 'ABSPATH' ) || exit;
@@ -59,6 +60,8 @@ final class Astra extends Integration {
 			. $low . ' :is(button,input,select,textarea){box-shadow:none;text-transform:none;letter-spacing:normal}'
 			. $low . ' :where(button,[type=button],[type=submit]){min-height:0;line-height:inherit}'
 			. '.mmbb-theme-astra .ast-container .mmbb-root,.mmbb-theme-astra .entry-content>.mmbb-root{max-width:100%}'
-			. '.mmbb-theme-astra .mmbb-preview-main{width:100%;padding:24px}';
+			. '.mmbb-theme-astra .mmbb-preview-main{width:100%;padding:24px}'
+			// The "scroll to top" button has z-index 99 and sat on top of Add to cart on phones.
+			. Page_Frame::layer_rules( '.mmbb-theme-astra', 99 );
 	}
 }

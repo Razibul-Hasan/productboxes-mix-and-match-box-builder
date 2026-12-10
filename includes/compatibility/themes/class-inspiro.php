@@ -8,6 +8,8 @@
 namespace MixMax\BoxBuilder\Compatibility\Themes;
 
 use MixMax\BoxBuilder\Compatibility\Integration;
+use MixMax\BoxBuilder\Compatibility\Page_Frame;
+use MixMax\BoxBuilder\Compatibility\Sticky_Header;
 use MixMax\BoxBuilder\Storefront\Storefront;
 
 defined( 'ABSPATH' ) || exit;
@@ -41,6 +43,7 @@ final class Inspiro extends Integration {
 			return;
 		}
 		wp_add_inline_style( Storefront::HANDLE, self::css() );
+		wp_add_inline_script( Storefront::HANDLE, Sticky_Header::script( '#masthead' ) );
 	}
 
 	/**
@@ -68,6 +71,9 @@ final class Inspiro extends Integration {
 			. $root . ' :where(input,textarea):where([type=checkbox],[type=radio],[type=range]){margin:0;box-shadow:none;border-radius:revert}'
 			. $root . ' :where(select,textarea,input:not([type=checkbox],[type=radio],[type=range])){margin-bottom:0;box-shadow:none;text-transform:none;letter-spacing:normal}'
 			. ':where(.mmbb-theme-inspiro) .entry-content>.mmbb-root{width:100%;max-width:100%}'
-			. ':where(.mmbb-theme-inspiro) .mmbb-preview-main{width:100%;padding:24px}';
+			. ':where(.mmbb-theme-inspiro) .mmbb-preview-main{width:100%;padding:24px}'
+			// The header (z-index 1000) and the "back to top" button (9990) covered the phone drawer and Add to cart.
+			. Page_Frame::layer_rules( '.mmbb-theme-inspiro', 9990 )
+			. Sticky_Header::offset_rule( '.mmbb-theme-inspiro' );
 	}
 }

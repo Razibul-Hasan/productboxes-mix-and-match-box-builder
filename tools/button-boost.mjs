@@ -13,6 +13,9 @@
  * an ID, so `.mmbb-root` becomes `.mmbb-root:is(.mmbb-root,#mmbb-boost)`: `:is()` weighs as
  * much as its heaviest argument, so the rule still matches every builder and counts an ID.
  *
+ * build/text-boost.css: every margin, text colour, font size and line height the builder sets,
+ * with ID weight. Twenty Ten styles `#content h2`, `#content p` and `#content input` (1,0,1).
+ *
  * Plain rules cannot be out-weighed from a theme integration without knowing every value, so
  * these copy the builder's own rules, unchanged apart from the extra weight. A theme
  * integration loads a file only where it is needed.
@@ -41,7 +44,7 @@ const BOOSTS = [
 		output: 'build/button-boost.css',
 		// Rules that style a button, a stepper, a chip or a slot's remove button.
 		test: ( selector ) =>
-			/\.mmbb-(btn|stepper|qty|chip|slot__remove)\b|(^|[\s>+~])button\b/.test(
+			/\.mmbb-(btn|stepper|qty|chip|slot__remove|bar__summary|curated__thumb|step__btn|quiz__(?:link|back|chip|card)|toast__(?:close|action)|notice__close)\b|(^|[\s>+~])button\b/.test(
 				selector
 			),
 		// Six: Elastra's selector weighs 0,5,1 (button plus five :not() classes).
@@ -59,6 +62,13 @@ const BOOSTS = [
 		prefix: ROOT + ':is(' + ROOT + ',#mmbb-boost)',
 		// Only what Divi sets on lists, so every other value keeps its normal weight.
 		keep: ( prop ) => /^(padding|line-height|list-style)/.test( prop ),
+	},
+	{
+		output: 'build/text-boost.css',
+		// All of them: every rule gets the same extra weight, so their own order stays.
+		test: () => true,
+		prefix: ROOT + ':is(' + ROOT + ',#mmbb-boost)',
+		keep: ( prop ) => /^(margin|color$|font-size|line-height)/.test( prop ),
 	},
 ];
 

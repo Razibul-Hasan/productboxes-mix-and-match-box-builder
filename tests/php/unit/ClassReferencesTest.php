@@ -43,7 +43,7 @@ class ClassReferencesTest extends TestCase {
 		$code = file_get_contents( $root . '/' . $source ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 		$this->assertIsString( $code, $source );
 
-		preg_match_all( '/([A-Za-z_\\\\]+)::class/', $code, $matches );
+		preg_match_all( '/([A-Za-z0-9_\\\\]+)::class/', $code, $matches );
 		$this->assertNotEmpty( $matches[1], $source );
 
 		$prefix = 'MixMax\\BoxBuilder\\';

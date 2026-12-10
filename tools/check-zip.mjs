@@ -45,6 +45,7 @@ const REQUIRED = [
 	'build/storefront.js',
 	'build/button-boost.css',
 	'build/list-boost.css',
+	'build/text-boost.css',
 	'build/blocks/box-builder/block.json',
 	'languages/README.txt',
 ];

@@ -62,6 +62,9 @@ final class Blocksy extends Integration {
 			. $root . ' :where(button,[type=button],[type=submit])::before{display:none}'
 			. $root . ' :where(select,textarea,input:not([type=checkbox],[type=radio],[type=range])){box-shadow:none;text-transform:none;letter-spacing:normal}'
 			. $root . ' label{margin:0}'
+			// Blocksy gives every heading and label its own typography (font family, transform,
+			// decoration), which outranks the family the box inherits from its template.
+			. $root . ' :is(h1,h2,h3,h4,h5,h6,label){font-family:inherit;font-style:inherit;text-transform:none;text-decoration:none}'
 			. ':where(.mmbb-theme-blocksy) .entry-content>.mmbb-root,:where(.mmbb-theme-blocksy) [class*=ct-container] .mmbb-root{width:100%;max-width:100%}'
 			. ':where(.mmbb-theme-blocksy) .mmbb-preview-main{width:100%;padding:24px}';
 	}
