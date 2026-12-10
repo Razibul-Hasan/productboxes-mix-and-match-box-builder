@@ -107,7 +107,19 @@ function mmbb_demo_gallery( array $pages ) {
 			<?php if ( $photos ) : ?>
 				<div class="mmbbd-hero__art" aria-hidden="true">
 					<?php foreach ( $photos as $n => $photo ) : ?>
-						<div class="mmbbd-tile mmbbd-tile--<?php echo (int) $n + 1; ?>"><?php echo wp_get_attachment_image( $photo, 'medium', false, array( 'alt' => '', 'loading' => 'eager' ) ); ?></div>
+						<div class="mmbbd-tile mmbbd-tile--<?php echo (int) $n + 1; ?>">
+						<?php
+						echo wp_get_attachment_image(
+							$photo,
+							'medium',
+							false,
+							array(
+								'alt'     => '',
+								'loading' => 'eager',
+							)
+						);
+						?>
+															</div>
 					<?php endforeach; ?>
 				</div>
 			<?php endif; ?>

@@ -183,43 +183,250 @@ function mmbb_demo_products() {
 function mmbb_demo_catalog() {
 	return array(
 		// Coffee & tea.
-		'espresso-roast'       => array( 'name' => 'Espresso Roast', 'cat' => 'coffee-tea', 'price' => '16.00', 'weight' => 10, 'blurb' => 'Chocolatey dark roast for espresso and moka pot. 250 g whole bean.' ),
-		'pour-over-blend'      => array( 'name' => 'Pour-Over Blend', 'cat' => 'coffee-tea', 'price' => '18.00', 'sale' => '15.00', 'weight' => 8, 'blurb' => 'Bright, fruity light roast made for filter brewing. 250 g.' ),
-		'barista-latte-kit'    => array( 'name' => 'Barista Latte Kit', 'cat' => 'coffee-tea', 'price' => '22.00', 'weight' => 6, 'blurb' => 'Espresso blend, cocoa dust and a stencil for latte art at home.' ),
-		'breakfast-leaf-tea'   => array( 'name' => 'Breakfast Leaf Tea', 'cat' => 'coffee-tea', 'price' => '12.00', 'weight' => 7, 'blurb' => 'Malty Assam and Ceylon loose leaf. 100 g tin.' ),
-		'herbal-tea-sachets'   => array( 'name' => 'Herbal Tea Sachets', 'cat' => 'coffee-tea', 'price' => '9.50', 'weight' => 6, 'blurb' => 'Chamomile, mint and lemongrass pyramids. 15 sachets.' ),
-		'cold-brew-black-tea'  => array( 'name' => 'Cold-Brew Black Tea', 'cat' => 'coffee-tea', 'price' => '10.00', 'weight' => 4, 'blurb' => 'Steep overnight for a smooth iced tea. 12 bags.' ),
-		'raw-wildflower-honey' => array( 'name' => 'Raw Wildflower Honey', 'cat' => 'coffee-tea', 'price' => '11.00', 'stock' => 6, 'weight' => 6, 'blurb' => 'Unfiltered honey from small local apiaries. 340 g jar.' ),
+		'espresso-roast'        => array(
+			'name'   => 'Espresso Roast',
+			'cat'    => 'coffee-tea',
+			'price'  => '16.00',
+			'weight' => 10,
+			'blurb'  => 'Chocolatey dark roast for espresso and moka pot. 250 g whole bean.',
+		),
+		'pour-over-blend'       => array(
+			'name'   => 'Pour-Over Blend',
+			'cat'    => 'coffee-tea',
+			'price'  => '18.00',
+			'sale'   => '15.00',
+			'weight' => 8,
+			'blurb'  => 'Bright, fruity light roast made for filter brewing. 250 g.',
+		),
+		'barista-latte-kit'     => array(
+			'name'   => 'Barista Latte Kit',
+			'cat'    => 'coffee-tea',
+			'price'  => '22.00',
+			'weight' => 6,
+			'blurb'  => 'Espresso blend, cocoa dust and a stencil for latte art at home.',
+		),
+		'breakfast-leaf-tea'    => array(
+			'name'   => 'Breakfast Leaf Tea',
+			'cat'    => 'coffee-tea',
+			'price'  => '12.00',
+			'weight' => 7,
+			'blurb'  => 'Malty Assam and Ceylon loose leaf. 100 g tin.',
+		),
+		'herbal-tea-sachets'    => array(
+			'name'   => 'Herbal Tea Sachets',
+			'cat'    => 'coffee-tea',
+			'price'  => '9.50',
+			'weight' => 6,
+			'blurb'  => 'Chamomile, mint and lemongrass pyramids. 15 sachets.',
+		),
+		'cold-brew-black-tea'   => array(
+			'name'   => 'Cold-Brew Black Tea',
+			'cat'    => 'coffee-tea',
+			'price'  => '10.00',
+			'weight' => 4,
+			'blurb'  => 'Steep overnight for a smooth iced tea. 12 bags.',
+		),
+		'raw-wildflower-honey'  => array(
+			'name'   => 'Raw Wildflower Honey',
+			'cat'    => 'coffee-tea',
+			'price'  => '11.00',
+			'stock'  => 6,
+			'weight' => 6,
+			'blurb'  => 'Unfiltered honey from small local apiaries. 340 g jar.',
+		),
 		// Sweets.
-		'brown-butter-cookies' => array( 'name' => 'Brown Butter Cookies', 'cat' => 'sweets', 'price' => '8.00', 'weight' => 10, 'blurb' => 'Six chewy cookies with pools of dark chocolate.' ),
-		'bakery-cookie-bag'    => array( 'name' => 'Bakery Cookie Bag', 'cat' => 'sweets', 'price' => '12.00', 'sale' => '9.60', 'weight' => 7, 'blurb' => 'A dozen classic chocolate chip cookies, baked fresh.' ),
-		'dark-chocolate-shards' => array( 'name' => '70% Dark Shards', 'cat' => 'sweets', 'price' => '7.50', 'weight' => 6, 'blurb' => 'Single-origin dark chocolate, broken by hand. 120 g.' ),
-		'white-almond-bar'     => array( 'name' => 'White Chocolate Almond', 'cat' => 'sweets', 'price' => '7.00', 'weight' => 4, 'blurb' => 'Creamy white chocolate with roasted almonds. 100 g.' ),
-		'salted-chocolate-bark' => array( 'name' => 'Salted Chocolate Bark', 'cat' => 'sweets', 'price' => '9.00', 'weight' => 5, 'blurb' => 'Dark chocolate bark with sea salt, nuts and dried fruit.' ),
+		'brown-butter-cookies'  => array(
+			'name'   => 'Brown Butter Cookies',
+			'cat'    => 'sweets',
+			'price'  => '8.00',
+			'weight' => 10,
+			'blurb'  => 'Six chewy cookies with pools of dark chocolate.',
+		),
+		'bakery-cookie-bag'     => array(
+			'name'   => 'Bakery Cookie Bag',
+			'cat'    => 'sweets',
+			'price'  => '12.00',
+			'sale'   => '9.60',
+			'weight' => 7,
+			'blurb'  => 'A dozen classic chocolate chip cookies, baked fresh.',
+		),
+		'dark-chocolate-shards' => array(
+			'name'   => '70% Dark Shards',
+			'cat'    => 'sweets',
+			'price'  => '7.50',
+			'weight' => 6,
+			'blurb'  => 'Single-origin dark chocolate, broken by hand. 120 g.',
+		),
+		'white-almond-bar'      => array(
+			'name'   => 'White Chocolate Almond',
+			'cat'    => 'sweets',
+			'price'  => '7.00',
+			'weight' => 4,
+			'blurb'  => 'Creamy white chocolate with roasted almonds. 100 g.',
+		),
+		'salted-chocolate-bark' => array(
+			'name'   => 'Salted Chocolate Bark',
+			'cat'    => 'sweets',
+			'price'  => '9.00',
+			'weight' => 5,
+			'blurb'  => 'Dark chocolate bark with sea salt, nuts and dried fruit.',
+		),
 		// Self-care.
-		'amber-face-serum'     => array( 'name' => 'Amber Face Serum', 'cat' => 'self-care', 'price' => '28.00', 'weight' => 8, 'blurb' => 'Vitamin C serum in an amber dropper bottle. 30 ml.' ),
-		'botanical-face-oil'   => array( 'name' => 'Botanical Face Oil', 'cat' => 'self-care', 'price' => '24.00', 'weight' => 7, 'blurb' => 'Squalane and rosehip for a dewy finish. 30 ml.' ),
-		'charcoal-clay-mask'   => array( 'name' => 'Charcoal Clay Mask', 'cat' => 'self-care', 'price' => '19.00', 'weight' => 5, 'blurb' => 'Deep-cleansing mask with activated charcoal. 50 ml.' ),
-		'herbal-body-oil'      => array( 'name' => 'Herbal Body Oil', 'cat' => 'self-care', 'price' => '21.00', 'sale' => '17.00', 'weight' => 6, 'blurb' => 'Lavender and cedar body oil for after the shower. 100 ml.' ),
-		'hemp-seed-balm'       => array( 'name' => 'Hemp Seed Balm', 'cat' => 'self-care', 'price' => '16.00', 'weight' => 4, 'blurb' => 'Rich balm for hands, elbows and heels. 60 g.' ),
-		'shower-trio'          => array( 'name' => 'Shower Essentials Trio', 'cat' => 'self-care', 'price' => '32.00', 'weight' => 5, 'blurb' => 'Shampoo, conditioner and body wash in refillable bottles.' ),
-		'nail-cuticle-oil'     => array( 'name' => 'Nail & Cuticle Oil', 'cat' => 'self-care', 'price' => '12.00', 'weight' => 4, 'blurb' => 'Jojoba nail oil with a precision brush. 10 ml.' ),
-		'makeup-brush-set'     => array( 'name' => 'Makeup Brush Set', 'cat' => 'self-care', 'price' => '26.00', 'stock' => 0, 'weight' => 2, 'blurb' => 'Five vegan brushes for face and eyes.' ),
+		'amber-face-serum'      => array(
+			'name'   => 'Amber Face Serum',
+			'cat'    => 'self-care',
+			'price'  => '28.00',
+			'weight' => 8,
+			'blurb'  => 'Vitamin C serum in an amber dropper bottle. 30 ml.',
+		),
+		'botanical-face-oil'    => array(
+			'name'   => 'Botanical Face Oil',
+			'cat'    => 'self-care',
+			'price'  => '24.00',
+			'weight' => 7,
+			'blurb'  => 'Squalane and rosehip for a dewy finish. 30 ml.',
+		),
+		'charcoal-clay-mask'    => array(
+			'name'   => 'Charcoal Clay Mask',
+			'cat'    => 'self-care',
+			'price'  => '19.00',
+			'weight' => 5,
+			'blurb'  => 'Deep-cleansing mask with activated charcoal. 50 ml.',
+		),
+		'herbal-body-oil'       => array(
+			'name'   => 'Herbal Body Oil',
+			'cat'    => 'self-care',
+			'price'  => '21.00',
+			'sale'   => '17.00',
+			'weight' => 6,
+			'blurb'  => 'Lavender and cedar body oil for after the shower. 100 ml.',
+		),
+		'hemp-seed-balm'        => array(
+			'name'   => 'Hemp Seed Balm',
+			'cat'    => 'self-care',
+			'price'  => '16.00',
+			'weight' => 4,
+			'blurb'  => 'Rich balm for hands, elbows and heels. 60 g.',
+		),
+		'shower-trio'           => array(
+			'name'   => 'Shower Essentials Trio',
+			'cat'    => 'self-care',
+			'price'  => '32.00',
+			'weight' => 5,
+			'blurb'  => 'Shampoo, conditioner and body wash in refillable bottles.',
+		),
+		'nail-cuticle-oil'      => array(
+			'name'   => 'Nail & Cuticle Oil',
+			'cat'    => 'self-care',
+			'price'  => '12.00',
+			'weight' => 4,
+			'blurb'  => 'Jojoba nail oil with a precision brush. 10 ml.',
+		),
+		'makeup-brush-set'      => array(
+			'name'   => 'Makeup Brush Set',
+			'cat'    => 'self-care',
+			'price'  => '26.00',
+			'stock'  => 0,
+			'weight' => 2,
+			'blurb'  => 'Five vegan brushes for face and eyes.',
+		),
 		// Home.
-		'amber-soy-candle'     => array( 'name' => 'Amber Soy Candle', 'cat' => 'home', 'price' => '18.00', 'sale' => '14.40', 'stock' => 4, 'weight' => 8, 'blurb' => 'Hand-poured soy wax with amber and vanilla. 40-hour burn.' ),
-		'everyday-mug'         => array( 'name' => 'Everyday Ceramic Mug', 'cat' => 'home', 'price' => '14.00', 'weight' => 7, 'blurb' => 'Matte white stoneware mug. 350 ml.' ),
-		'stoneware-cup-set'    => array( 'name' => 'Stoneware Cup Set', 'cat' => 'home', 'price' => '30.00', 'weight' => 5, 'blurb' => 'Four handleless cups with a speckled glaze.' ),
-		'oak-serving-board'    => array( 'name' => 'Oak Serving Board', 'cat' => 'home', 'price' => '34.00', 'weight' => 4, 'blurb' => 'Solid oak board for bread, cheese and brunch.' ),
-		'ivory-bud-vase'       => array( 'name' => 'Ivory Bud Vase', 'cat' => 'home', 'price' => '22.00', 'weight' => 5, 'blurb' => 'Hand-thrown ceramic vase with a soft matte glaze.' ),
-		'dot-grid-notebook'    => array( 'name' => 'Dot-Grid Notebook', 'cat' => 'home', 'price' => '9.00', 'weight' => 6, 'blurb' => 'A5 lay-flat notebook with 160 dotted pages.' ),
+		'amber-soy-candle'      => array(
+			'name'   => 'Amber Soy Candle',
+			'cat'    => 'home',
+			'price'  => '18.00',
+			'sale'   => '14.40',
+			'stock'  => 4,
+			'weight' => 8,
+			'blurb'  => 'Hand-poured soy wax with amber and vanilla. 40-hour burn.',
+		),
+		'everyday-mug'          => array(
+			'name'   => 'Everyday Ceramic Mug',
+			'cat'    => 'home',
+			'price'  => '14.00',
+			'weight' => 7,
+			'blurb'  => 'Matte white stoneware mug. 350 ml.',
+		),
+		'stoneware-cup-set'     => array(
+			'name'   => 'Stoneware Cup Set',
+			'cat'    => 'home',
+			'price'  => '30.00',
+			'weight' => 5,
+			'blurb'  => 'Four handleless cups with a speckled glaze.',
+		),
+		'oak-serving-board'     => array(
+			'name'   => 'Oak Serving Board',
+			'cat'    => 'home',
+			'price'  => '34.00',
+			'weight' => 4,
+			'blurb'  => 'Solid oak board for bread, cheese and brunch.',
+		),
+		'ivory-bud-vase'        => array(
+			'name'   => 'Ivory Bud Vase',
+			'cat'    => 'home',
+			'price'  => '22.00',
+			'weight' => 5,
+			'blurb'  => 'Hand-thrown ceramic vase with a soft matte glaze.',
+		),
+		'dot-grid-notebook'     => array(
+			'name'   => 'Dot-Grid Notebook',
+			'cat'    => 'home',
+			'price'  => '9.00',
+			'weight' => 6,
+			'blurb'  => 'A5 lay-flat notebook with 160 dotted pages.',
+		),
 		// Accessories.
-		'insulated-bottle'     => array( 'name' => 'Insulated Steel Bottle', 'cat' => 'accessories', 'price' => '24.00', 'weight' => 7, 'blurb' => 'Keeps drinks cold for 24 hours. 500 ml.' ),
-		'canvas-market-tote'   => array( 'name' => 'Canvas Market Tote', 'cat' => 'accessories', 'price' => '15.00', 'weight' => 6, 'blurb' => 'Heavy cotton tote with long shoulder handles.' ),
-		'round-sunglasses'     => array( 'name' => 'Round Sunglasses', 'cat' => 'accessories', 'price' => '38.00', 'weight' => 5, 'blurb' => 'Gold wire frames with polarised green lenses.' ),
-		'minimal-white-watch'  => array( 'name' => 'Minimal White Watch', 'cat' => 'accessories', 'price' => '59.00', 'sale' => '49.00', 'weight' => 6, 'blurb' => 'Clean dial and silicone strap. Water resistant to 50 m.' ),
-		'studio-headphones'    => array( 'name' => 'Studio Headphones', 'cat' => 'accessories', 'price' => '69.00', 'weight' => 4, 'blurb' => 'Closed-back over-ear headphones with a 3 m cable.' ),
-		'tan-crossbody-bag'    => array( 'name' => 'Tan Crossbody Bag', 'cat' => 'accessories', 'price' => '48.00', 'stock' => 3, 'weight' => 4, 'blurb' => 'Vegan leather bag with an adjustable strap.' ),
-		'filigree-bracelet'    => array( 'name' => 'Filigree Gold Bracelet', 'cat' => 'accessories', 'price' => '36.00', 'weight' => 3, 'blurb' => 'Gold-plated bracelet with an openwork pattern.' ),
+		'insulated-bottle'      => array(
+			'name'   => 'Insulated Steel Bottle',
+			'cat'    => 'accessories',
+			'price'  => '24.00',
+			'weight' => 7,
+			'blurb'  => 'Keeps drinks cold for 24 hours. 500 ml.',
+		),
+		'canvas-market-tote'    => array(
+			'name'   => 'Canvas Market Tote',
+			'cat'    => 'accessories',
+			'price'  => '15.00',
+			'weight' => 6,
+			'blurb'  => 'Heavy cotton tote with long shoulder handles.',
+		),
+		'round-sunglasses'      => array(
+			'name'   => 'Round Sunglasses',
+			'cat'    => 'accessories',
+			'price'  => '38.00',
+			'weight' => 5,
+			'blurb'  => 'Gold wire frames with polarised green lenses.',
+		),
+		'minimal-white-watch'   => array(
+			'name'   => 'Minimal White Watch',
+			'cat'    => 'accessories',
+			'price'  => '59.00',
+			'sale'   => '49.00',
+			'weight' => 6,
+			'blurb'  => 'Clean dial and silicone strap. Water resistant to 50 m.',
+		),
+		'studio-headphones'     => array(
+			'name'   => 'Studio Headphones',
+			'cat'    => 'accessories',
+			'price'  => '69.00',
+			'weight' => 4,
+			'blurb'  => 'Closed-back over-ear headphones with a 3 m cable.',
+		),
+		'tan-crossbody-bag'     => array(
+			'name'   => 'Tan Crossbody Bag',
+			'cat'    => 'accessories',
+			'price'  => '48.00',
+			'stock'  => 3,
+			'weight' => 4,
+			'blurb'  => 'Vegan leather bag with an adjustable strap.',
+		),
+		'filigree-bracelet'     => array(
+			'name'   => 'Filigree Gold Bracelet',
+			'cat'    => 'accessories',
+			'price'  => '36.00',
+			'weight' => 3,
+			'blurb'  => 'Gold-plated bracelet with an openwork pattern.',
+		),
 	);
 }
 
@@ -537,7 +744,7 @@ function mmbb_demo_plans( $ids, $day ) {
  * @return array Keyed by campaign: { id, page_id, config, template, name, title, type, blurb, images }.
  */
 function mmbb_demo_campaigns( array $products ) {
-	$ids = static function ( array $slugs ) use ( $products ) {
+	$ids    = static function ( array $slugs ) use ( $products ) {
 		$list = array();
 		foreach ( $slugs as $slug ) {
 			if ( isset( $products[ $slug ] ) ) {
@@ -546,7 +753,7 @@ function mmbb_demo_campaigns( array $products ) {
 		}
 		return $list;
 	};
-	$day = static function ( $days ) {
+	$day    = static function ( $days ) {
 		return gmdate( 'Y-m-d\TH:i:s\Z', time() + $days * DAY_IN_SECONDS );
 	};
 	$images = array();
@@ -614,9 +821,16 @@ function mmbb_demo_campaigns( array $products ) {
 			'title'    => $plan['title'],
 			'type'     => $types[ $campaign['config']['type'] ],
 			'blurb'    => $plan['blurb'],
-			'images'   => array_values( array_filter( array_map( static function ( $id ) use ( $images ) {
-				return isset( $images[ $id ] ) ? (int) $images[ $id ] : 0;
-			}, array_slice( $campaign['config']['products']['ids'], 0, 3 ) ) ) ),
+			'images'   => array_values(
+				array_filter(
+					array_map(
+						static function ( $id ) use ( $images ) {
+							return isset( $images[ $id ] ) ? (int) $images[ $id ] : 0;
+						},
+						array_slice( $campaign['config']['products']['ids'], 0, 3 )
+					)
+				)
+			),
 		);
 	}
 	return array_reverse( $campaigns, true );
