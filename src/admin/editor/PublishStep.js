@@ -17,8 +17,9 @@ import { copyText } from '../copy-text';
 import { useAdmin } from '../context';
 import { useRequest } from '../hooks';
 import { TEMPLATES } from './design-defaults';
+import { flowFor } from './flow';
 import ProductIdPicker from './ProductIdPicker';
-import { curatedOf, fbtOf, stepForPath, validateStep } from './state';
+import { curatedOf, fbtOf, quizOf, stepForPath, validateStep } from './state';
 import { localInputToUtc, utcToLocalInput } from './time';
 import {
 	HStack,
@@ -65,6 +66,18 @@ const PLACEMENTS = [
 ];
 
 function sizeBadge( config ) {
+	if ( config.type === 'quiz' ) {
+		return sprintf(
+			/* translators: %d: Number of products in a quiz result. */
+			_n(
+				'%d product in the result',
+				'%d products in the result',
+				quizOf( config ).size,
+				'productboxes-mix-and-match-box-builder'
+			),
+			quizOf( config ).size
+		);
+	}
 	if ( config.type === 'fbt' ) {
 		return sprintf(
 			/* translators: %d: Most items a shopper can buy together, with the product on the page. */
@@ -87,12 +100,15 @@ function sizeBadge( config ) {
 			config.bundle.qty
 		);
 	}
-	const quantities = (
-		config.type === 'fixed' ? config.sizes : config.tiers
-	).map( ( row ) => Number( row.qty ) );
-	const maximum = quantities.length
-		? Math.max( ...quantities )
-		: config.box.capacity;
+	// A fixed box is as big as its largest size. A tiered box holds up to its capacity,
+	// which can be more than the top tier: shoppers keep adding after the last discount.
+	const sizes =
+		config.type === 'fixed'
+			? config.sizes.map( ( row ) => Number( row.qty ) )
+			: [];
+	const maximum = sizes.length
+		? Math.max( ...sizes )
+		: Number( config.box.capacity );
 	return sprintf(
 		/* translators: %d: Maximum number of items in a box. */
 		__( 'Up to %d items', 'productboxes-mix-and-match-box-builder' ),
@@ -101,6 +117,16 @@ function sizeBadge( config ) {
 }
 
 function discountBadge( config ) {
+	if ( config.type === 'quiz' ) {
+		const { discount_type: kind, value } = quizOf( config );
+		return kind === 'percent'
+			? sprintf(
+					/* translators: %s: Discount percentage. */
+					__( '%s%% off', 'productboxes-mix-and-match-box-builder' ),
+					String( value )
+			  )
+			: __( 'Amount off', 'productboxes-mix-and-match-box-builder' );
+	}
 	if ( config.type === 'curated' ) {
 		const { discount_type: kind, value } = curatedOf( config );
 		if ( kind === 'percent' ) {
@@ -140,12 +166,16 @@ function discountBadge( config ) {
 	);
 }
 
-const STEP_NAMES = () => ( {
-	products: __( 'Products', 'productboxes-mix-and-match-box-builder' ),
-	discounts: __( 'Discounts', 'productboxes-mix-and-match-box-builder' ),
-	design: __( 'Design', 'productboxes-mix-and-match-box-builder' ),
-	publish: __( 'Publish', 'productboxes-mix-and-match-box-builder' ),
-} );
+// The step names the editor's top bar shows for this type, so "Fix it" points at a name the owner can see.
+const STEP_NAMES = ( type ) => {
+	const flow = flowFor( type );
+	return {
+		products: flow.steps.products.nav,
+		discounts: flow.steps.discounts.nav,
+		design: flow.steps.design.nav,
+		publish: flow.publish.nav,
+	};
+};
 
 // Where a product page block shows: the pages it is picked for, and which side of Add to cart.
 function FbtPlacement( { draft, error, dispatch } ) {
@@ -225,7 +255,13 @@ export default function PublishStep( {
 	const anchorError = isFbt
 		? validateStep( 'publish', draft )[ 'fbt.anchors' ]
 		: '';
-	const [ placement, setPlacement ] = useState( 'existing_page' );
+	// Start where this box already lives; a box with no page yet gets a new one, ready to go.
+	const [ placement, setPlacement ] = useState( () => {
+		if ( page.pageId > 0 ) {
+			return 'existing_page';
+		}
+		return campaign.placement?.method === 'shortcode' ? 'none' : 'new_page';
+	} );
 	const [ pageSearch, setPageSearch ] = useState( '' );
 	const [ pageTitle, setPageTitle ] = useState( draft.title );
 	const [ timing, setTiming ] = useState(
@@ -263,6 +299,66 @@ export default function PublishStep( {
 	if ( isFbt ) {
 		productCount = fbtOf( config ).anchors.length;
 	}
+	if ( config.type === 'quiz' ) {
+		productCount = quizOf( config ).questions.length;
+	}
+	let countText;
+	if ( config.type === 'quiz' ) {
+		countText = sprintf(
+			/* translators: %d: Number of questions in a quiz. */
+			_n(
+				'%d question',
+				'%d questions',
+				productCount,
+				'productboxes-mix-and-match-box-builder'
+			),
+			productCount
+		);
+	} else if ( isFbt ) {
+		countText = sprintf(
+			/* translators: %d: Number of product pages. */
+			_n(
+				'%d product page',
+				'%d product pages',
+				productCount,
+				'productboxes-mix-and-match-box-builder'
+			),
+			productCount
+		);
+	} else if ( config.products.source === 'category' ) {
+		countText = sprintf(
+			/* translators: %d: Number of product categories. */
+			_n(
+				'%d category',
+				'%d categories',
+				productCount,
+				'productboxes-mix-and-match-box-builder'
+			),
+			productCount
+		);
+	} else if ( config.products.source === 'tag' ) {
+		countText = sprintf(
+			/* translators: %d: Number of product tags. */
+			_n(
+				'%d tag',
+				'%d tags',
+				productCount,
+				'productboxes-mix-and-match-box-builder'
+			),
+			productCount
+		);
+	} else {
+		countText = sprintf(
+			/* translators: %d: Number of products. */
+			_n(
+				'%d product',
+				'%d products',
+				productCount,
+				'productboxes-mix-and-match-box-builder'
+			),
+			productCount
+		);
+	}
 	const template =
 		TEMPLATES.find( ( item ) => item.id === config.design.template ) ||
 		TEMPLATES[ 0 ];
@@ -272,7 +368,30 @@ export default function PublishStep( {
 		( placement === 'existing_page' && page.pageId > 0 ) ||
 		( placement === 'new_page' && pageTitle.trim() !== '' );
 	// A product page block makes no page: it needs the product pages it shows on.
-	const ready = isFbt ? ! anchorError : placementReady;
+	const fixFirst = Object.keys( problems ).length > 0;
+	const ready = ! fixFirst && ( isFbt ? ! anchorError : placementReady );
+	// Says why Publish is greyed out; a product page block shows its own message by the field.
+	let waitingFor = '';
+	if ( fixFirst ) {
+		waitingFor = __(
+			'Fix the things above to publish.',
+			'productboxes-mix-and-match-box-builder'
+		);
+	} else if (
+		! isFbt &&
+		placement === 'existing_page' &&
+		! ( page.pageId > 0 )
+	) {
+		waitingFor = __(
+			'Choose a page to publish.',
+			'productboxes-mix-and-match-box-builder'
+		);
+	} else if ( ! isFbt && placement === 'new_page' && ! pageTitle.trim() ) {
+		waitingFor = __(
+			'Give the new page a title to publish.',
+			'productboxes-mix-and-match-box-builder'
+		);
+	}
 
 	const pageOptions = useMemo(
 		() => [
@@ -340,27 +459,7 @@ export default function PublishStep( {
 					{ [
 						sizeBadge( config ),
 						discountBadge( config ),
-						isFbt
-							? sprintf(
-									/* translators: %d: Number of product pages. */
-									_n(
-										'%d product page',
-										'%d product pages',
-										productCount,
-										'productboxes-mix-and-match-box-builder'
-									),
-									productCount
-							  )
-							: sprintf(
-									/* translators: %d: Number of products. */
-									_n(
-										'%d product',
-										'%d products',
-										productCount,
-										'productboxes-mix-and-match-box-builder'
-									),
-									productCount
-							  ),
+						countText,
 						sprintf(
 							/* translators: %s: Storefront template name. */
 							__(
@@ -371,6 +470,58 @@ export default function PublishStep( {
 						),
 					].join( ' · ' ) }
 				</Text>
+
+				{ issues.length ? (
+					<div className="mmbb-publish__problems" role="alert">
+						<p className="mmbb-publish__problems-title">
+							<Icon icon={ caution } size={ 20 } />
+							{ sprintf(
+								/* translators: %d: Number of problems. */
+								_n(
+									'Fix %d thing before publishing',
+									'Fix %d things before publishing',
+									issues.length,
+									'productboxes-mix-and-match-box-builder'
+								),
+								issues.length
+							) }
+						</p>
+						<ul className="mmbb-publish__problems-list">
+							{ issues.map( ( issue ) => (
+								<li key={ issue.key }>
+									<button
+										type="button"
+										className="mmbb-publish__problem"
+										onClick={ () =>
+											onOpenStep( issue.step, issue.path )
+										}
+									>
+										<span className="mmbb-publish__problem-text">
+											<span className="mmbb-publish__problem-step">
+												{ STEP_NAMES( config.type )[
+													issue.step
+												] || issue.step }
+											</span>
+											<span className="mmbb-publish__problem-message">
+												{ issue.message }
+											</span>
+										</span>
+										<span className="mmbb-publish__problem-go">
+											{ __(
+												'Fix it',
+												'productboxes-mix-and-match-box-builder'
+											) }
+											<Icon
+												icon={ chevronRight }
+												size={ 20 }
+											/>
+										</span>
+									</button>
+								</li>
+							) ) }
+						</ul>
+					</div>
+				) : null }
 
 				{ isFbt ? (
 					<FbtPlacement
@@ -545,107 +696,62 @@ export default function PublishStep( {
 						/>
 					</VStack>
 				) : null }
-				<VStack spacing={ 4 }>
-					<ToggleControl
-						label={
-							timing === 'dates'
-								? __(
-										'Show a countdown in the last 3 days',
-										'productboxes-mix-and-match-box-builder'
-								  )
-								: __(
-										'Show a countdown',
-										'productboxes-mix-and-match-box-builder'
-								  )
-						}
-						checked={ config.schedule.countdown_days > 0 }
-						onChange={ ( enabled ) =>
-							set( 'schedule.countdown_days', enabled ? 3 : 0 )
-						}
-						__nextHasNoMarginBottom
-					/>
-					{ timing === 'now' && config.schedule.countdown_days > 0 ? (
-						<TextControl
-							type="datetime-local"
-							label={ __(
-								'Count down to',
-								'productboxes-mix-and-match-box-builder'
-							) }
-							value={ utcToLocalInput(
-								config.schedule.countdown_end,
-								timezone
-							) }
-							help={
-								problems.discounts?.[
-									'schedule.countdown_end'
-								] ||
-								__(
-									'The campaign stays on after this. Only the timer stops.',
-									'productboxes-mix-and-match-box-builder'
-								)
+				{ isFbt ? null : (
+					<VStack spacing={ 4 }>
+						<ToggleControl
+							label={
+								timing === 'dates'
+									? __(
+											'Show a countdown in the last 3 days',
+											'productboxes-mix-and-match-box-builder'
+									  )
+									: __(
+											'Show a countdown',
+											'productboxes-mix-and-match-box-builder'
+									  )
 							}
-							onChange={ ( value ) =>
+							checked={ config.schedule.countdown_days > 0 }
+							onChange={ ( enabled ) =>
 								set(
-									'schedule.countdown_end',
-									localInputToUtc( value, timezone )
+									'schedule.countdown_days',
+									enabled ? 3 : 0
 								)
 							}
-							__next40pxDefaultSize
 							__nextHasNoMarginBottom
 						/>
-					) : null }
-				</VStack>
-
-				{ issues.length ? (
-					<div className="mmbb-publish__problems" role="alert">
-						<p className="mmbb-publish__problems-title">
-							<Icon icon={ caution } size={ 20 } />
-							{ sprintf(
-								/* translators: %d: Number of problems. */
-								_n(
-									'Fix %d thing before publishing',
-									'Fix %d things before publishing',
-									issues.length,
+						{ timing === 'now' &&
+						config.schedule.countdown_days > 0 ? (
+							<TextControl
+								type="datetime-local"
+								label={ __(
+									'Count down to',
 									'productboxes-mix-and-match-box-builder'
-								),
-								issues.length
-							) }
-						</p>
-						<ul className="mmbb-publish__problems-list">
-							{ issues.map( ( issue ) => (
-								<li key={ issue.key }>
-									<button
-										type="button"
-										className="mmbb-publish__problem"
-										onClick={ () =>
-											onOpenStep( issue.step, issue.path )
-										}
-									>
-										<span className="mmbb-publish__problem-text">
-											<span className="mmbb-publish__problem-step">
-												{ STEP_NAMES()[ issue.step ] ||
-													issue.step }
-											</span>
-											<span className="mmbb-publish__problem-message">
-												{ issue.message }
-											</span>
-										</span>
-										<span className="mmbb-publish__problem-go">
-											{ __(
-												'Fix it',
-												'productboxes-mix-and-match-box-builder'
-											) }
-											<Icon
-												icon={ chevronRight }
-												size={ 20 }
-											/>
-										</span>
-									</button>
-								</li>
-							) ) }
-						</ul>
-					</div>
-				) : null }
+								) }
+								value={ utcToLocalInput(
+									config.schedule.countdown_end,
+									timezone
+								) }
+								help={
+									problems.discounts?.[
+										'schedule.countdown_end'
+									] ||
+									__(
+										'The box stays on after this. Only the timer stops.',
+										'productboxes-mix-and-match-box-builder'
+									)
+								}
+								onChange={ ( value ) =>
+									set(
+										'schedule.countdown_end',
+										localInputToUtc( value, timezone )
+									)
+								}
+								__next40pxDefaultSize
+								__nextHasNoMarginBottom
+							/>
+						) : null }
+					</VStack>
+				) }
 			</VStack>
 
 			<HStack
@@ -653,6 +759,11 @@ export default function PublishStep( {
 				justify="flex-end"
 				spacing={ 2 }
 			>
+				{ waitingFor && ! busy ? (
+					<Text variant="muted" className="mmbb-publish__hint">
+						{ waitingFor }
+					</Text>
+				) : null }
 				<Button
 					variant="tertiary"
 					onClick={ onCancel }
@@ -667,10 +778,15 @@ export default function PublishStep( {
 					onClick={ publish }
 					__next40pxDefaultSize
 				>
-					{ __(
-						'Publish',
-						'productboxes-mix-and-match-box-builder'
-					) }
+					{ ! isFbt && placement === 'new_page'
+						? __(
+								'Create page and publish',
+								'productboxes-mix-and-match-box-builder'
+						  )
+						: __(
+								'Publish',
+								'productboxes-mix-and-match-box-builder'
+						  ) }
 				</Button>
 			</HStack>
 		</VStack>

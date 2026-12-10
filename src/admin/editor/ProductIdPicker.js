@@ -51,6 +51,7 @@ function pickLabel( on, name ) {
  * @param {string}   props.error      Message when the list is not valid.
  * @param {boolean}  props.simpleOnly List simple products only.
  * @param {boolean}  props.ordered    Let the picked ones be moved up and down.
+ * @param {number}   props.max        Most products that can be picked; 0 for no limit.
  */
 export default function ProductIdPicker( {
 	label,
@@ -59,6 +60,7 @@ export default function ProductIdPicker( {
 	error,
 	simpleOnly = false,
 	ordered = false,
+	max = 0,
 } ) {
 	const formatMoney = useMoney();
 	const catalog = useProductCatalog( ids );
@@ -91,6 +93,7 @@ export default function ProductIdPicker( {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ request.data ] );
 
+	const full = max > 0 && ids.length >= max;
 	const toggle = ( id ) =>
 		onChange(
 			ids.includes( id )
@@ -256,6 +259,7 @@ export default function ProductIdPicker( {
 											product.name
 										) }
 										checked={ on }
+										disabled={ full && ! on }
 										onChange={ () => toggle( product.id ) }
 										__nextHasNoMarginBottom
 									/>

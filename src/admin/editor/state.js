@@ -75,6 +75,214 @@ export function fbtOf( config ) {
 	return { ...FBT_DEFAULTS, ...( config.fbt || {} ) };
 }
 
+/** What a preference quiz starts with; the server's default for older configs. */
+export const QUIZ_DEFAULTS = {
+	questions: [],
+	size: 3,
+	fallback: [],
+	pins: [],
+	discount_type: 'percent',
+	value: 10,
+	intro: '',
+};
+
+/** The limits the server keeps a quiz to. */
+export const QUIZ_LIMITS = {
+	minAnswers: 2,
+	maxQuestions: 5,
+	maxAnswers: 6,
+	maxSize: 6,
+	maxTerms: 20,
+	maxFallback: 20,
+	maxPins: 20,
+	maxPinProducts: 6,
+	text: 160,
+	label: 60,
+};
+
+/**
+ * The quiz section of a config, with defaults for anything missing.
+ *
+ * @param {Object} config Campaign config.
+ * @return {Object} { questions, size, fallback, pins, discount_type, value, intro }.
+ */
+export function quizOf( config ) {
+	return { ...QUIZ_DEFAULTS, ...( config.quiz || {} ) };
+}
+
+/**
+ * The next free id for a question ('q') or an answer ('a'): the prefix and the first number, from
+ * one past the count, that no id uses yet. Like the server, so a saved id never changes.
+ *
+ * @param {string}   prefix q or a.
+ * @param {string[]} used   Ids already taken.
+ * @return {string} New id.
+ */
+export function nextQuizId( prefix, used ) {
+	let number = used.length + 1;
+	while ( used.includes( prefix + number ) ) {
+		number++;
+	}
+	return prefix + number;
+}
+
+function answerIds( questions ) {
+	return questions.flatMap( ( question ) =>
+		question.answers.map( ( answer ) => answer.id )
+	);
+}
+
+function blankAnswer( questions, extra = [] ) {
+	return {
+		id: nextQuizId( 'a', [ ...answerIds( questions ), ...extra ] ),
+		label: '',
+		image_id: 0,
+		terms: [],
+		price_min: 0,
+		price_max: 0,
+	};
+}
+
+/**
+ * A quiz with one more question holding two empty answers, or the same quiz at the limit.
+ *
+ * @param {Object} quiz Quiz section.
+ * @return {Object} { questions, pins }.
+ */
+export function addQuizQuestion( quiz ) {
+	const { questions, pins } = quiz;
+	if ( questions.length >= QUIZ_LIMITS.maxQuestions ) {
+		return { questions, pins };
+	}
+	const first = blankAnswer( questions );
+	const second = blankAnswer( questions, [ first.id ] );
+	return {
+		questions: [
+			...questions,
+			{
+				id: nextQuizId(
+					'q',
+					questions.map( ( question ) => question.id )
+				),
+				text: '',
+				answers: [ first, second ],
+			},
+		],
+		pins,
+	};
+}
+
+/**
+ * A quiz without one question. Its answers also leave the fixed results, which keep one
+ * answer for each question that is left.
+ *
+ * @param {Object} quiz  Quiz section.
+ * @param {number} index Question index.
+ * @return {Object} { questions, pins }.
+ */
+export function removeQuizQuestion( quiz, index ) {
+	const gone = ( quiz.questions[ index ] || { answers: [] } ).answers.map(
+		( answer ) => answer.id
+	);
+	return {
+		questions: quiz.questions.filter( ( question, i ) => i !== index ),
+		pins: quiz.pins
+			.map( ( pin ) => ( {
+				...pin,
+				answers: pin.answers.filter( ( id ) => ! gone.includes( id ) ),
+			} ) )
+			.filter( ( pin ) => pin.answers.length > 0 ),
+	};
+}
+
+/**
+ * A quiz with a question moved to a new place.
+ *
+ * @param {Object} quiz Quiz section.
+ * @param {number} from Index to take.
+ * @param {number} to   Index to put it at.
+ * @return {Object} { questions, pins }.
+ */
+export function moveQuizQuestion( quiz, from, to ) {
+	return {
+		questions: moveItem( quiz.questions, from, to ),
+		pins: quiz.pins,
+	};
+}
+
+/**
+ * A quiz with one more empty answer on a question, or the same quiz at the limit.
+ *
+ * @param {Object} quiz  Quiz section.
+ * @param {number} index Question index.
+ * @return {Object} { questions, pins }.
+ */
+export function addQuizAnswer( quiz, index ) {
+	const question = quiz.questions[ index ];
+	if ( ! question || question.answers.length >= QUIZ_LIMITS.maxAnswers ) {
+		return { questions: quiz.questions, pins: quiz.pins };
+	}
+	const answer = blankAnswer( quiz.questions );
+	return {
+		questions: quiz.questions.map( ( item, i ) =>
+			i === index
+				? { ...item, answers: [ ...item.answers, answer ] }
+				: item
+		),
+		pins: quiz.pins,
+	};
+}
+
+/**
+ * A quiz without one answer, never fewer than two on a question. Fixed results that
+ * used the answer are dropped.
+ *
+ * @param {Object} quiz     Quiz section.
+ * @param {number} question Question index.
+ * @param {number} answer   Answer index.
+ * @return {Object} { questions, pins }.
+ */
+export function removeQuizAnswer( quiz, question, answer ) {
+	const target = quiz.questions[ question ];
+	if ( ! target || target.answers.length <= QUIZ_LIMITS.minAnswers ) {
+		return { questions: quiz.questions, pins: quiz.pins };
+	}
+	const id = ( target.answers[ answer ] || {} ).id;
+	return {
+		questions: quiz.questions.map( ( item, i ) =>
+			i === question
+				? {
+						...item,
+						answers: item.answers.filter(
+							( a, j ) => j !== answer
+						),
+				  }
+				: item
+		),
+		pins: quiz.pins.filter( ( pin ) => ! pin.answers.includes( id ) ),
+	};
+}
+
+/**
+ * A quiz with an answer moved within its question.
+ *
+ * @param {Object} quiz     Quiz section.
+ * @param {number} question Question index.
+ * @param {number} from     Index to take.
+ * @param {number} to       Index to put it at.
+ * @return {Object} { questions, pins }.
+ */
+export function moveQuizAnswer( quiz, question, from, to ) {
+	return {
+		questions: quiz.questions.map( ( item, i ) =>
+			i === question
+				? { ...item, answers: moveItem( item.answers, from, to ) }
+				: item
+		),
+		pins: quiz.pins,
+	};
+}
+
 /** What the gift note options start with; the server's default for older configs. */
 export const GIFT_NOTE_DEFAULTS = { names: false, hide_prices: false };
 
@@ -443,6 +651,17 @@ function titleRules( draft, errors ) {
 	}
 }
 
+// Mirrors Config::active_questions(): a question a shopper is asked has a title and two labelled answers.
+function activeQuestions( quiz ) {
+	return quiz.questions.filter(
+		( question ) =>
+			String( question.text ).trim() !== '' &&
+			question.answers.filter(
+				( answer ) => String( answer.label ).trim() !== ''
+			).length >= QUIZ_LIMITS.minAnswers
+	);
+}
+
 const RULES = {
 	basics( draft, errors ) {
 		titleRules( draft, errors );
@@ -467,6 +686,11 @@ const RULES = {
 	},
 	products( draft, errors ) {
 		const products = draft.config.products;
+		if ( draft.config.type === 'quiz' ) {
+			// A quiz takes its products from the answers; the products config does not apply.
+			RULES.quizQuestions( draft, errors );
+			return;
+		}
 		if ( draft.config.type === 'fbt' ) {
 			// Suggestions live in config.fbt; the products config does not apply.
 			const fbt = fbtOf( draft.config );
@@ -506,6 +730,10 @@ const RULES = {
 		const { config } = draft;
 		if ( config.type === 'fbt' ) {
 			RULES.fbtRules( draft, errors );
+			return;
+		}
+		if ( config.type === 'quiz' ) {
+			RULES.quizResult( draft, errors );
 			return;
 		}
 		const curated = config.type === 'curated';
@@ -631,6 +859,44 @@ const RULES = {
 			}
 		}
 	},
+	// Same codes as Config::validate(): quiz_no_questions and quiz_answer_label.
+	quizQuestions( draft, errors ) {
+		const quiz = quizOf( draft.config );
+		if ( activeQuestions( quiz ).length === 0 ) {
+			errors[ 'quiz.questions' ] = __(
+				'Add at least one question with a title and two answers.',
+				'productboxes-mix-and-match-box-builder'
+			);
+		}
+		quiz.questions.forEach( ( question, qi ) => {
+			question.answers.forEach( ( answer, ai ) => {
+				if ( String( answer.label ).trim() === '' ) {
+					errors[
+						'quiz.questions.' + qi + '.answers.' + ai + '.label'
+					] = __(
+						'Give every answer a label.',
+						'productboxes-mix-and-match-box-builder'
+					);
+				}
+			} );
+		} );
+	},
+	// The size of the result is a menu, so only the full-set discount can be wrong (discount_required).
+	quizResult( draft, errors ) {
+		const { discount_type: kind, value: raw } = quizOf( draft.config );
+		const value = toNumber( raw );
+		if ( ! Number.isFinite( value ) || value <= 0 ) {
+			errors[ 'quiz.value' ] = __(
+				'Set a discount above zero for the full set.',
+				'productboxes-mix-and-match-box-builder'
+			);
+		} else if ( kind === 'percent' && value > MAX_PERCENT ) {
+			errors[ 'quiz.value' ] = __(
+				'Percent discounts go up to 90.',
+				'productboxes-mix-and-match-box-builder'
+			);
+		}
+	},
 	// A product page block: tiers count the page's product plus up to `max` suggestions.
 	fbtRules( draft, errors ) {
 		const { config } = draft;
@@ -728,6 +994,7 @@ export function stepForPath( path ) {
 	}
 	if (
 		path.indexOf( 'products' ) === 0 ||
+		path.indexOf( 'quiz.questions' ) === 0 ||
 		path === 'fbt.ids' ||
 		path === 'fbt.source'
 	) {

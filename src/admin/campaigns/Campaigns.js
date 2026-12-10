@@ -1,3 +1,4 @@
+import { editLabel, editText } from './edit-labels';
 import {
 	Button,
 	DropdownMenu,
@@ -11,7 +12,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { moreHorizontal, plus } from '@wordpress/icons';
 import { addQueryArgs } from '@wordpress/url';
 import { useMoney } from '../../components';
-import { bulkCampaigns, getCampaigns } from '../api';
+import { bulkCampaigns, emptyTrash, getCampaigns } from '../api';
 import { useProductImages } from '../CampaignThumbs';
 import {
 	BoxThumbs,
@@ -28,6 +29,7 @@ import {
 	canPause,
 	fbtPageCount,
 	formatCount,
+	formatShortDate,
 	shownOnPath,
 } from '../format';
 import { errorMessage, useDebouncedValue, useRequest } from '../hooks';
@@ -40,13 +42,15 @@ import {
 	queryFor,
 	summarizeBulk,
 } from './state';
+import PurgeDialog from './PurgeDialog';
 import TrashDialog from './TrashDialog';
 
 const CREATE_ACTION = 'new';
 
 // The four tabs from the design. Stored statuses are not renamed: "Live" is the
 // existing `live` filter (active + ending soon); scheduled and paused boxes show under All.
-function tabsFor( counts ) {
+// "Trash" joins them while something is in it, or while it is open.
+function tabsFor( counts, current ) {
 	const count = ( key ) => ( counts ? counts[ key ] || 0 : null );
 	return [
 		{
@@ -69,7 +73,29 @@ function tabsFor( counts ) {
 			label: __( 'Ended', 'productboxes-mix-and-match-box-builder' ),
 			count: count( 'ended' ),
 		},
+		...( current === 'trash' || ( counts && counts.trash > 0 )
+			? [
+					{
+						id: 'trash',
+						label: __(
+							'Trash',
+							'productboxes-mix-and-match-box-builder'
+						),
+						count: count( 'trash' ),
+					},
+			  ]
+			: [] ),
 	];
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+// Whole days until a trashed box is deleted for good; never below zero.
+function daysLeft( purgeDate, now = Date.now() ) {
+	const time = Date.parse( purgeDate );
+	return Number.isNaN( time )
+		? 0
+		: Math.max( 0, Math.ceil( ( time - now ) / DAY ) );
 }
 
 const done = {
@@ -117,6 +143,28 @@ const done = {
 			),
 			n
 		),
+	restore: ( n ) =>
+		sprintf(
+			/* translators: %d: Number of boxes. */
+			_n(
+				'Restored %d box',
+				'Restored %d boxes',
+				n,
+				'productboxes-mix-and-match-box-builder'
+			),
+			n
+		),
+	delete_forever: ( n ) =>
+		sprintf(
+			/* translators: %d: Number of boxes. */
+			_n(
+				'Deleted %d box permanently',
+				'Deleted %d boxes permanently',
+				n,
+				'productboxes-mix-and-match-box-builder'
+			),
+			n
+		),
 };
 
 /**
@@ -126,13 +174,15 @@ const done = {
  * @param {boolean} props.openCreate Open "Create a box" on load (`action=new`).
  */
 export default function Campaigns( { openCreate = false } ) {
-	const { locale, money } = useAdmin();
+	const { locale, money, timezone } = useAdmin();
 	const formatMoney = useMoney();
 	const snackbar = useSnackbar();
 	const [ state, dispatch ] = useReducer( campaignsReducer, initialState );
 	const [ searchText, setSearchText ] = useState( '' );
 	const [ creating, setCreating ] = useState( openCreate );
 	const [ pendingTrash, setPendingTrash ] = useState( null );
+	// Boxes to delete for good: { boxes } or { all: true } for "Empty trash".
+	const [ pendingPurge, setPendingPurge ] = useState( null );
 	const [ busy, setBusy ] = useState( false );
 	const [ actionError, setActionError ] = useState( '' );
 
@@ -149,6 +199,9 @@ export default function Campaigns( { openCreate = false } ) {
 	const items = data ? data.items : [];
 	const counts = data ? data.counts : null;
 	const total = data ? data.total : 0;
+	const trashDays =
+		data && data.trash_days !== undefined ? data.trash_days : 30;
+	const inTrash = state.status === 'trash';
 	const images = useProductImages( items );
 
 	// Trashing the last row of the last page leaves an empty page behind.
@@ -183,6 +236,13 @@ export default function Campaigns( { openCreate = false } ) {
 			.then( ( response ) => {
 				const outcome = summarizeBulk( response );
 				if ( outcome.ok > 0 ) {
+					// Trashed boxes can come straight back.
+					const trashed =
+						action === 'delete' && trashDays > 0
+							? response.results
+									.filter( ( r ) => r.ok )
+									.map( ( r ) => ( { id: r.id } ) )
+							: [];
 					const copy =
 						action === 'duplicate' && ids.length === 1
 							? response.results[ 0 ].campaign
@@ -197,7 +257,21 @@ export default function Campaigns( { openCreate = false } ) {
 									),
 									copy.title
 							  )
-							: done[ action ]( outcome.ok )
+							: done[ action ]( outcome.ok ),
+						trashed.length
+							? {
+									actions: [
+										{
+											label: __(
+												'Undo',
+												'productboxes-mix-and-match-box-builder'
+											),
+											onClick: () =>
+												run( 'restore', trashed ),
+										},
+									],
+							  }
+							: {}
 					);
 				}
 				if ( outcome.failed > 0 ) {
@@ -232,6 +306,34 @@ export default function Campaigns( { openCreate = false } ) {
 			.then( () => {
 				setBusy( false );
 				setPendingTrash( null );
+				setPendingPurge( null );
+			} );
+	};
+
+	// Empty the whole trash through DELETE /campaigns/trash.
+	const purgeAll = () => {
+		setBusy( true );
+		setActionError( '' );
+		return emptyTrash()
+			.then( ( response ) => {
+				snackbar( done.delete_forever( response.deleted ) );
+				dispatch( { type: 'clear_selection' } );
+				reload();
+			} )
+			.catch( ( e ) => {
+				setActionError(
+					errorMessage(
+						e,
+						__(
+							'That did not work. Try again.',
+							'productboxes-mix-and-match-box-builder'
+						)
+					)
+				);
+			} )
+			.then( () => {
+				setBusy( false );
+				setPendingPurge( null );
 			} );
 	};
 
@@ -372,20 +474,10 @@ export default function Campaigns( { openCreate = false } ) {
 						__next40pxDefaultSize
 						variant="secondary"
 						href={ c.edit_url }
-						label={ sprintf(
-							/* translators: %s: Box name. */
-							__(
-								'Edit %s',
-								'productboxes-mix-and-match-box-builder'
-							),
-							c.title
-						) }
+						label={ editLabel( c ) }
 						showTooltip={ false }
 					>
-						{ __(
-							'Edit',
-							'productboxes-mix-and-match-box-builder'
-						) }
+						{ editText( c ) }
 					</Button>
 					<DropdownMenu
 						icon={ moreHorizontal }
@@ -437,10 +529,127 @@ export default function Campaigns( { openCreate = false } ) {
 		},
 	];
 
-	const firstRun = data && counts.all === 0 && ! hasFilters( state );
+	// In the trash a box cannot be edited or shown anywhere: it can come back, or go for good.
+	const trashColumns = [
+		{
+			...columns[ 0 ],
+			render: ( c ) => (
+				<div className="mmbb-app-box-cell">
+					<BoxThumbs
+						ids={
+							( c.config.products && c.config.products.ids ) || []
+						}
+						images={ images }
+						boxImageId={ Number( c.config.image_id ) || 0 }
+						max={ 3 }
+					/>
+					<div>
+						<span className="mmbb-app-box-cell__name">
+							{ c.title }
+						</span>
+						<p className="mmbb-app-muted">
+							{ boxSummary(
+								c.config,
+								formatMoney,
+								money.decimals
+							) }
+						</p>
+					</div>
+				</div>
+			),
+		},
+		{
+			key: 'trashed',
+			label: __( 'Trashed', 'productboxes-mix-and-match-box-builder' ),
+			render: ( c ) => (
+				<div>
+					<span>
+						{ formatShortDate( c.trashed, { locale, timezone } ) }
+					</span>
+					<p className="mmbb-app-muted">
+						{ sprintf(
+							/* translators: %d: Number of days. */
+							_n(
+								'Deleted for good in %d day',
+								'Deleted for good in %d days',
+								daysLeft( c.purge_date ),
+								'productboxes-mix-and-match-box-builder'
+							),
+							daysLeft( c.purge_date )
+						) }
+					</p>
+				</div>
+			),
+		},
+		columns[ 3 ],
+		columns[ 4 ],
+		{
+			key: 'actions',
+			label: __( 'Actions', 'productboxes-mix-and-match-box-builder' ),
+			hideLabel: true,
+			render: ( c ) => (
+				<div className="mmbb-app-row-actions">
+					<Button
+						__next40pxDefaultSize
+						variant="secondary"
+						disabled={ busy }
+						onClick={ () => run( 'restore', [ c ] ) }
+						label={ sprintf(
+							/* translators: %s: Box name. */
+							__(
+								'Restore %s',
+								'productboxes-mix-and-match-box-builder'
+							),
+							c.title
+						) }
+						showTooltip={ false }
+					>
+						{ __(
+							'Restore',
+							'productboxes-mix-and-match-box-builder'
+						) }
+					</Button>
+					<DropdownMenu
+						icon={ moreHorizontal }
+						label={ sprintf(
+							/* translators: %s: Box name. */
+							__(
+								'More actions for %s',
+								'productboxes-mix-and-match-box-builder'
+							),
+							c.title
+						) }
+						toggleProps={ { disabled: busy, size: 'compact' } }
+						popoverProps={ { placement: 'bottom-end' } }
+					>
+						{ ( { onClose } ) => (
+							<MenuGroup>
+								<MenuItem
+									isDestructive
+									onClick={ () => {
+										onClose();
+										setPendingPurge( { boxes: [ c ] } );
+									} }
+								>
+									{ __(
+										'Delete permanently',
+										'productboxes-mix-and-match-box-builder'
+									) }
+								</MenuItem>
+							</MenuGroup>
+						) }
+					</DropdownMenu>
+				</div>
+			),
+		},
+	];
+
+	const trashCount = counts ? counts.trash || 0 : 0;
+	const firstRun =
+		data && counts.all === 0 && ! trashCount && ! hasFilters( state );
 	const pausable = selectedItems.filter( ( c ) => canPause( c.status ) );
 	const resumable = selectedItems.filter( ( c ) => c.status === 'paused' );
-	const tabs = tabsFor( counts );
+	const tabs = tabsFor( counts, state.status );
 
 	const createButton = (
 		<Button
@@ -463,10 +672,16 @@ export default function Campaigns( { openCreate = false } ) {
 		/>
 	);
 	if ( data ) {
-		emptyMessage = __(
-			'No boxes match. Try another tab or search.',
-			'productboxes-mix-and-match-box-builder'
-		);
+		emptyMessage =
+			inTrash && ! state.search
+				? __(
+						'The trash is empty.',
+						'productboxes-mix-and-match-box-builder'
+				  )
+				: __(
+						'No boxes match. Try another tab or search.',
+						'productboxes-mix-and-match-box-builder'
+				  );
 	} else if ( error ) {
 		emptyMessage = __(
 			'Boxes could not load.',
@@ -600,7 +815,105 @@ export default function Campaigns( { openCreate = false } ) {
 							</div>
 						</div>
 
-						{ selectedItems.length > 0 ? (
+						{ inTrash && trashCount > 0 ? (
+							<div className="mmbb-app-trash-note">
+								<span className="mmbb-app-muted">
+									{ trashDays > 0
+										? sprintf(
+												/* translators: %d: Number of days. */
+												_n(
+													'Boxes in the trash are deleted for good after %d day.',
+													'Boxes in the trash are deleted for good after %d days.',
+													trashDays,
+													'productboxes-mix-and-match-box-builder'
+												),
+												trashDays
+										  )
+										: null }
+								</span>
+								<Button
+									variant="tertiary"
+									size="compact"
+									isDestructive
+									disabled={ busy }
+									onClick={ () =>
+										setPendingPurge( { all: true } )
+									}
+								>
+									{ __(
+										'Empty trash',
+										'productboxes-mix-and-match-box-builder'
+									) }
+								</Button>
+							</div>
+						) : null }
+
+						{ selectedItems.length > 0 && inTrash ? (
+							<div
+								className="mmbb-app-bulk"
+								role="region"
+								aria-label={ __(
+									'Bulk actions',
+									'productboxes-mix-and-match-box-builder'
+								) }
+							>
+								<span>
+									{ sprintf(
+										/* translators: %d: Number of items. */
+										_n(
+											'%d selected',
+											'%d selected',
+											selectedItems.length,
+											'productboxes-mix-and-match-box-builder'
+										),
+										selectedItems.length
+									) }
+								</span>
+								<Button
+									variant="secondary"
+									size="compact"
+									disabled={ busy }
+									onClick={ () =>
+										run( 'restore', selectedItems )
+									}
+								>
+									{ __(
+										'Restore',
+										'productboxes-mix-and-match-box-builder'
+									) }
+								</Button>
+								<Button
+									variant="secondary"
+									size="compact"
+									isDestructive
+									disabled={ busy }
+									onClick={ () =>
+										setPendingPurge( {
+											boxes: selectedItems,
+										} )
+									}
+								>
+									{ __(
+										'Delete permanently',
+										'productboxes-mix-and-match-box-builder'
+									) }
+								</Button>
+								<Button
+									variant="tertiary"
+									size="compact"
+									onClick={ () =>
+										dispatch( { type: 'clear_selection' } )
+									}
+								>
+									{ __(
+										'Clear selection',
+										'productboxes-mix-and-match-box-builder'
+									) }
+								</Button>
+							</div>
+						) : null }
+
+						{ selectedItems.length > 0 && ! inTrash ? (
 							<div
 								className="mmbb-app-bulk"
 								role="region"
@@ -705,7 +1018,7 @@ export default function Campaigns( { openCreate = false } ) {
 									'Boxes',
 									'productboxes-mix-and-match-box-builder'
 								) }
-								columns={ columns }
+								columns={ inTrash ? trashColumns : columns }
 								rows={ items }
 								selected={ state.selected }
 								onSelect={ ( ids ) =>
@@ -787,9 +1100,24 @@ export default function Campaigns( { openCreate = false } ) {
 			{ pendingTrash ? (
 				<TrashDialog
 					boxes={ pendingTrash }
+					trashDays={ trashDays }
 					busy={ busy }
 					onCancel={ () => setPendingTrash( null ) }
 					onConfirm={ () => run( 'delete', pendingTrash ) }
+				/>
+			) : null }
+			{ pendingPurge ? (
+				<PurgeDialog
+					boxes={ pendingPurge.boxes }
+					all={ !! pendingPurge.all }
+					count={ trashCount }
+					busy={ busy }
+					onCancel={ () => setPendingPurge( null ) }
+					onConfirm={ () =>
+						pendingPurge.all
+							? purgeAll()
+							: run( 'delete_forever', pendingPurge.boxes )
+					}
 				/>
 			) : null }
 		</Shell>

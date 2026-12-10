@@ -1,43 +1,6 @@
-import apiFetch from '@wordpress/api-fetch';
 import { Button, BaseControl } from '@wordpress/components';
-import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { addQueryArgs } from '@wordpress/url';
-
-/**
- * Open the WordPress media library and resolve with the chosen image id,
- * or null when the dialog is closed without a choice.
- *
- * @param {string} title  Dialog title.
- * @param {string} button Select button label.
- * @return {Promise<number|null>} Attachment id.
- */
-function pickImage( title, button ) {
-	return new Promise( ( resolve ) => {
-		const frame = window.wp?.media?.( {
-			title,
-			button: { text: button },
-			library: { type: 'image' },
-			multiple: false,
-		} );
-		if ( ! frame ) {
-			resolve( null );
-			return;
-		}
-		frame.on( 'select', () => {
-			const attachment = frame
-				.state()
-				.get( 'selection' )
-				.first()
-				?.toJSON();
-			resolve( attachment ? attachment.id : null );
-		} );
-		// The media toolbar closes the frame *before* firing "select", so
-		// resolve on close only after "select" has had a chance to run.
-		frame.on( 'close', () => setTimeout( () => resolve( null ), 0 ) );
-		frame.open();
-	} );
-}
+import { pickImage, useMediaUrl } from './media';
 
 /**
  * The photo shown for the box in the cart, at checkout and in order emails.
@@ -47,33 +10,7 @@ function pickImage( title, button ) {
  * @param {Function} props.onChange Called with the new attachment id.
  */
 export default function BoxImageField( { value, onChange } ) {
-	const [ url, setUrl ] = useState( '' );
-
-	useEffect( () => {
-		let live = true;
-		if ( ! value ) {
-			setUrl( '' );
-			return undefined;
-		}
-		apiFetch( {
-			path: addQueryArgs( '/wp/v2/media/' + value, {
-				_fields: 'id,source_url,media_details.sizes',
-			} ),
-		} )
-			.then( ( media ) => {
-				if ( live ) {
-					setUrl(
-						media?.media_details?.sizes?.medium?.source_url ||
-							media?.source_url ||
-							''
-					);
-				}
-			} )
-			.catch( () => live && setUrl( '' ) );
-		return () => {
-			live = false;
-		};
-	}, [ value ] );
+	const url = useMediaUrl( value );
 
 	const choose = async () => {
 		const id = await pickImage(

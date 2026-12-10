@@ -50,6 +50,14 @@ export function bulkCampaigns( action, ids ) {
 	} );
 }
 
+// Delete every box in the trash for good. Resolves to { deleted }.
+export function emptyTrash() {
+	return apiFetch( {
+		path: BASE + '/campaigns/trash',
+		method: 'DELETE',
+	} );
+}
+
 export function getProducts( params ) {
 	return apiFetch( {
 		path: addQueryArgs( BASE + '/products', clean( params ) ),
@@ -164,4 +172,39 @@ export async function exportAnalytics( params ) {
 		)?.[ 1 ] || 'mmbb-analytics.csv';
 	link.click();
 	window.setTimeout( () => window.URL.revokeObjectURL( url ), 1000 );
+}
+
+// Product attributes ("Colour", "Size") with WooCommerce's own REST routes; the plugin's /terms
+// route lists categories and tags only.
+export function getAttributes() {
+	return apiFetch( {
+		path: addQueryArgs( '/wc/v3/products/attributes', { per_page: 100 } ),
+	} );
+}
+
+// The terms of one attribute ("Red", "Blue"). Their ids are what a quiz answer matches on.
+export function getAttributeTerms( attributeId, params ) {
+	return apiFetch( {
+		path: addQueryArgs(
+			'/wc/v3/products/attributes/' + attributeId + '/terms',
+			clean( { per_page: 100, ...params } )
+		),
+	} );
+}
+
+/**
+ * The result of a draft quiz for a set of answers, without saving anything:
+ * `{ products, set_size }`. The server answers 400 `mmbb_quiz_answers` until
+ * every question has an answer.
+ *
+ * @param {Object}   config  The draft config.
+ * @param {string[]} answers One answer id per question, in order.
+ * @return {Promise<{products: Object[], set_size: number}>} The result.
+ */
+export function previewQuiz( config, answers ) {
+	return apiFetch( {
+		path: BASE + '/campaigns/quiz-preview',
+		method: 'POST',
+		data: { config, answers },
+	} );
 }

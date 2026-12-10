@@ -21,21 +21,21 @@ describe( 'admin formatting', () => {
 	it( 'summarizes each campaign type', () => {
 		expect(
 			typeSummary( { type: 'tiered', box: { capacity: 12 } }, money, 2 )
-		).toBe( 'Tiered mix · up to 12' );
+		).toBe( 'Buy more, save more · up to 12' );
 		expect(
 			typeSummary(
 				{ type: 'fixed', sizes: [ { qty: 4 }, { qty: 6 } ] },
 				money,
 				2
 			)
-		).toBe( 'Fixed box · 4 / 6' );
+		).toBe( 'Build a box · 4 / 6' );
 		expect(
 			typeSummary(
 				{ type: 'bundle', bundle: { qty: 3, price: 18 } },
 				money,
 				2
 			)
-		).toBe( 'Bundle price · any 3 for $18.00' );
+		).toBe( 'X for $Y deal · any 3 for $18.00' );
 		expect(
 			typeSummary(
 				{
@@ -45,7 +45,7 @@ describe( 'admin formatting', () => {
 				money,
 				2
 			)
-		).toBe( 'Curated set · Full set saves 10%' );
+		).toBe( 'Product bundle · Full set saves 10%' );
 	} );
 
 	it( 'names and summarizes a curated set', () => {
@@ -54,29 +54,29 @@ describe( 'admin formatting', () => {
 			curated,
 			products: { ids },
 		} );
-		expect( typeLabel( 'curated' ) ).toBe( 'Curated set' );
-		expect( boxTypeTitle( 'curated' ) ).toBe( 'Curated set' );
+		expect( typeLabel( 'curated' ) ).toBe( 'Product bundle' );
+		expect( boxTypeTitle( 'curated' ) ).toBe( 'Product bundle' );
 		expect(
 			boxSummary(
 				set( { discount_type: 'percent', value: 10 } ),
 				money,
 				2
 			)
-		).toBe( 'Curated set · Full set saves 10%' );
+		).toBe( 'Product bundle · Full set saves 10%' );
 		expect(
 			boxSummary(
 				set( { discount_type: 'fixed_amount', value: 5 } ),
 				money,
 				2
 			)
-		).toBe( 'Curated set · Full set saves $5.00' );
+		).toBe( 'Product bundle · Full set saves $5.00' );
 		expect(
 			boxSummary(
 				set( { discount_type: 'box_price', value: 20 } ),
 				money,
 				2
 			)
-		).toBe( 'Curated set · Full set for $20.00' );
+		).toBe( 'Product bundle · Full set for $20.00' );
 		expect( boxDetails( set( {} ) ) ).toBe( 'Set of 3 items' );
 		expect( boxDetails( set( {}, [ 1 ] ) ) ).toBe( 'Set of 1 item' );
 	} );
@@ -176,6 +176,40 @@ describe( 'admin formatting', () => {
 		expect( formatPercent( 9.2, 'en-US' ) ).toBe( '9.2%' );
 	} );
 
+	it( 'names and summarizes a preference quiz', () => {
+		const quiz = ( extra = {} ) => ( {
+			type: 'quiz',
+			quiz: {
+				questions: [ {}, {}, {} ],
+				discount_type: 'percent',
+				value: 10,
+				...extra,
+			},
+		} );
+		expect( boxTypeTitle( 'quiz' ) ).toBe( 'Product finder quiz' );
+		expect( typeLabel( 'quiz' ) ).toBe( 'Product finder quiz' );
+		expect( boxSummary( quiz(), money, 2 ) ).toBe(
+			'Product finder quiz · 3 questions · 10% off the set'
+		);
+		expect( typeSummary( quiz(), money, 2 ) ).toBe(
+			'Product finder quiz · 3 questions · 10% off the set'
+		);
+		expect( boxDetails( quiz() ) ).toBe( '3 questions · 10% off the set' );
+		expect( boxDetails( quiz( { questions: [ {} ], value: 15 } ) ) ).toBe(
+			'1 question · 15% off the set'
+		);
+		expect(
+			boxSummary(
+				quiz( { discount_type: 'fixed_amount', value: 5 } ),
+				money,
+				2
+			)
+		).toBe( 'Product finder quiz · 3 questions · $5.00 off the set' );
+		expect(
+			boxDetails( quiz( { discount_type: 'fixed_amount', value: 5 } ) )
+		).toBe( '3 questions · Amount off the set' );
+	} );
+
 	it( 'names and summarizes a product page block', () => {
 		const block = ( anchors, discount = 'percent' ) => ( {
 			type: 'fbt',
@@ -186,16 +220,16 @@ describe( 'admin formatting', () => {
 				{ qty: 4, discount_type: discount, value: 15 },
 			],
 		} );
-		expect( boxTypeTitle( 'fbt' ) ).toBe( 'Product page add-ons' );
-		expect( typeLabel( 'fbt' ) ).toBe( 'Product page add-ons' );
+		expect( boxTypeTitle( 'fbt' ) ).toBe( 'Frequently bought together' );
+		expect( typeLabel( 'fbt' ) ).toBe( 'Frequently bought together' );
 		expect( boxSummary( block( [ 1 ] ), money, 2 ) ).toBe(
-			'Product page add-ons · 5 / 10 / 15% off'
+			'Frequently bought together · 5 / 10 / 15% off'
 		);
 		expect( typeSummary( block( [ 1 ] ), money, 2 ) ).toBe(
-			'Product page add-ons · 5 / 10 / 15% off'
+			'Frequently bought together · 5 / 10 / 15% off'
 		);
 		expect( boxSummary( block( [ 1 ], 'fixed_amount' ), money, 2 ) ).toBe(
-			'Product page add-ons'
+			'Frequently bought together'
 		);
 		expect( boxDetails( block( [ 1, 2 ] ) ) ).toBe(
 			'On 2 product pages · 5 / 10 / 15% off'

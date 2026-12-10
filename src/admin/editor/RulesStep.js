@@ -25,11 +25,86 @@ import {
 	ToggleGroupControlOption,
 	VStack,
 } from '../components/wp';
+import { boxTypeTitle } from '../format';
 import { NumberField, tierLabel, useOpenOnError } from './fields';
 import GiftProductField from './GiftProductField';
+import QuizResult from './QuizResult';
 import { curatedOf, FBT_TITLE_MAX, fbtOf, giftNoteOf, toNumber } from './state';
 
 const MAX_ROWS = 6;
+
+// What each discount type means, shown under the switch.
+function discountTypeHelp( type, isSizes ) {
+	if ( type === 'percent' ) {
+		return __(
+			'Take a percentage off the items’ total price.',
+			'productboxes-mix-and-match-box-builder'
+		);
+	}
+	if ( type === 'fixed_amount' ) {
+		return __(
+			'Take a set amount off the items’ total price.',
+			'productboxes-mix-and-match-box-builder'
+		);
+	}
+	return isSizes
+		? __(
+				'Charge one set price for each box size, whatever goes in it.',
+				'productboxes-mix-and-match-box-builder'
+		  )
+		: __(
+				'Charge one set price for the whole box, whatever goes in it.',
+				'productboxes-mix-and-match-box-builder'
+		  );
+}
+
+// Closed panels say what is set inside, so the owner needn't open them to check.
+function boxRulesTitle( config ) {
+	const { box } = config;
+	if ( config.type === 'tiered' ) {
+		return sprintf(
+			/* translators: 1: Most items a box holds. 2: Fewest items to check out. */
+			__(
+				'Box rules: up to %1$d items, at least %2$d',
+				'productboxes-mix-and-match-box-builder'
+			),
+			Number( box.capacity ) || 0,
+			Number( box.min_items ) || 0
+		);
+	}
+	if ( config.type === 'fixed' ) {
+		return sprintf(
+			/* translators: %d: Most items a box holds. */
+			__(
+				'Box rules: up to %d items',
+				'productboxes-mix-and-match-box-builder'
+			),
+			Number( box.capacity ) || 0
+		);
+	}
+	return __( 'Box rules', 'productboxes-mix-and-match-box-builder' );
+}
+
+function extrasTitle( extras ) {
+	const on = [
+		extras.gift_message
+			? __( 'gift message', 'productboxes-mix-and-match-box-builder' )
+			: '',
+		extras.gift_wrap.enabled
+			? __( 'gift wrap', 'productboxes-mix-and-match-box-builder' )
+			: '',
+		extras.free_gift.enabled
+			? __( 'free gift', 'productboxes-mix-and-match-box-builder' )
+			: '',
+	].filter( Boolean );
+	return on.length
+		? sprintf(
+				/* translators: %s: Extras that are on, such as "gift wrap, free gift". */
+				__( 'Extras: %s', 'productboxes-mix-and-match-box-builder' ),
+				on.join( ', ' )
+		  )
+		: __( 'Extras: none on', 'productboxes-mix-and-match-box-builder' );
+}
 function moneyPrefix( money ) {
 	return money.symbol || '';
 }
@@ -161,6 +236,7 @@ function RowsEditor( { kind, draft, errors, dispatch } ) {
 						'Discount type',
 						'productboxes-mix-and-match-box-builder'
 					) }
+					help={ discountTypeHelp( type, isSizes ) }
 					isBlock
 					value={ type }
 					onChange={ setType }
@@ -463,7 +539,7 @@ function FbtPanel( { draft, errors, dispatch } ) {
 	return (
 		<PanelBody
 			title={ __(
-				'Product page block',
+				'Block settings',
 				'productboxes-mix-and-match-box-builder'
 			) }
 			{ ...panel }
@@ -550,16 +626,74 @@ function FbtRules( { draft, errors, dispatch } ) {
 	);
 }
 
+// What a quiz has to set: the result, and whether store coupons apply. Box size, steps and extras don't apply.
+function QuizRules( { draft, errors, dispatch } ) {
+	const { box } = draft.config;
+	return (
+		<Panel>
+			<QuizResult
+				draft={ draft }
+				errors={ errors }
+				dispatch={ dispatch }
+			/>
+			<PanelBody
+				title={ __(
+					'Other rules',
+					'productboxes-mix-and-match-box-builder'
+				) }
+				initialOpen={ false }
+			>
+				<ToggleControl
+					__nextHasNoMarginBottom
+					label={ __(
+						'Allow coupons on this set',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					help={ __(
+						'When off, store coupons do not apply to it.',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					checked={ !! ( box && box.allow_coupons ) }
+					onChange={ ( on ) =>
+						dispatch( {
+							type: 'set',
+							path: 'box.allow_coupons',
+							value: on,
+						} )
+					}
+				/>
+			</PanelBody>
+		</Panel>
+	);
+}
+
 export default function RulesStep( { draft, errors, dispatch } ) {
 	const { money } = useAdmin();
 	const { config } = draft;
 	const { box, extras } = config;
 	const isCurated = config.type === 'curated';
+	// Gift card names and the no-prices slip are asked in the step by step flow only.
+	const stepsFlow = ! isCurated && config.design?.flow === 'steps';
 	const giftNote = giftNoteOf( config );
 	const set = ( path, value ) => dispatch( { type: 'set', path, value } );
 	// These panels start closed, but open by themselves when a field in them has a problem.
-	const rulesPanel = useOpenOnError( errors, [ 'box.', 'bundle.' ] );
+	// A bundle's item count and price live here, so for a bundle this panel is the step.
+	const rulesPanel = useOpenOnError(
+		errors,
+		[ 'box.', 'bundle.' ],
+		config.type === 'bundle'
+	);
 	const extrasPanel = useOpenOnError( errors, [ 'extras.' ] );
+
+	if ( config.type === 'quiz' ) {
+		return (
+			<QuizRules
+				draft={ draft }
+				errors={ errors }
+				dispatch={ dispatch }
+			/>
+		);
+	}
 
 	// A product page block has its own few rules; box size, steps and extras don't apply.
 	if ( config.type === 'fbt' ) {
@@ -583,57 +717,6 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 
 	return (
 		<Panel>
-			<PanelBody
-				title={ __(
-					'Campaign type',
-					'productboxes-mix-and-match-box-builder'
-				) }
-				initialOpen
-			>
-				<RadioControl
-					label={ __(
-						'Discount type',
-						'productboxes-mix-and-match-box-builder'
-					) }
-					help={ __(
-						'How the discount works. You can switch any time before the first order.',
-						'productboxes-mix-and-match-box-builder'
-					) }
-					selected={ config.type }
-					onChange={ pickType }
-					options={ [
-						{
-							value: 'tiered',
-							label: __(
-								'Tiered mix',
-								'productboxes-mix-and-match-box-builder'
-							),
-						},
-						{
-							value: 'fixed',
-							label: __(
-								'Fixed box',
-								'productboxes-mix-and-match-box-builder'
-							),
-						},
-						{
-							value: 'bundle',
-							label: __(
-								'Bundle price',
-								'productboxes-mix-and-match-box-builder'
-							),
-						},
-						{
-							value: 'curated',
-							label: __(
-								'Curated set',
-								'productboxes-mix-and-match-box-builder'
-							),
-						},
-					] }
-				/>
-			</PanelBody>
-
 			{ isCurated ? (
 				<CuratedPanel
 					draft={ draft }
@@ -642,13 +725,7 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 				/>
 			) : null }
 
-			<PanelBody
-				title={ __(
-					'Box rules',
-					'productboxes-mix-and-match-box-builder'
-				) }
-				{ ...rulesPanel }
-			>
+			<PanelBody title={ boxRulesTitle( config ) } { ...rulesPanel }>
 				<VStack spacing={ 5 }>
 					{ isCurated ? null : (
 						<RangeControl
@@ -776,19 +853,24 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 							{ errors[ 'box.allow_duplicates' ] }
 						</Notice>
 					) : null }
-					<ToggleControl
-						__nextHasNoMarginBottom
-						label={ __(
-							'Hide sold-out products',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						help={ __(
-							'Otherwise they show as Sold out and can’t be added.',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						checked={ box.hide_sold_out }
-						onChange={ ( on ) => set( 'box.hide_sold_out', on ) }
-					/>
+					{ isCurated ? null : (
+						// A curated set greys sold-out items out and never hides them.
+						<ToggleControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Hide sold-out products',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							help={ __(
+								'Otherwise they show as Sold out and can’t be added.',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							checked={ box.hide_sold_out }
+							onChange={ ( on ) =>
+								set( 'box.hide_sold_out', on )
+							}
+						/>
+					) }
 					<ToggleControl
 						__nextHasNoMarginBottom
 						label={ __(
@@ -822,13 +904,7 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 				/>
 			) : null }
 
-			<PanelBody
-				title={ __(
-					'Extras',
-					'productboxes-mix-and-match-box-builder'
-				) }
-				{ ...extrasPanel }
-			>
+			<PanelBody title={ extrasTitle( extras ) } { ...extrasPanel }>
 				<VStack spacing={ 5 }>
 					<ToggleControl
 						__nextHasNoMarginBottom
@@ -843,7 +919,7 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 						checked={ extras.gift_message }
 						onChange={ ( on ) => set( 'extras.gift_message', on ) }
 					/>
-					{ extras.gift_message ? (
+					{ stepsFlow && extras.gift_message ? (
 						<ToggleControl
 							__nextHasNoMarginBottom
 							label={ __(
@@ -860,21 +936,23 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 							}
 						/>
 					) : null }
-					<ToggleControl
-						__nextHasNoMarginBottom
-						label={ __(
-							'Offer a packing slip without prices',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						help={ __(
-							'Shoppers can ask for no prices on the packing slip. You’ll see it on the order.',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						checked={ giftNote.hide_prices }
-						onChange={ ( on ) =>
-							set( 'extras.gift_note.hide_prices', on )
-						}
-					/>
+					{ stepsFlow ? (
+						<ToggleControl
+							__nextHasNoMarginBottom
+							label={ __(
+								'Offer a packing slip without prices',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							help={ __(
+								'Shoppers can ask for no prices on the packing slip. You’ll see it on the order.',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							checked={ giftNote.hide_prices }
+							onChange={ ( on ) =>
+								set( 'extras.gift_note.hide_prices', on )
+							}
+						/>
+					) : null }
 					<ToggleControl
 						__nextHasNoMarginBottom
 						label={ __(
@@ -954,6 +1032,65 @@ export default function RulesStep( { draft, errors, dispatch } ) {
 						</>
 					) : null }
 				</VStack>
+			</PanelBody>
+
+			<PanelBody
+				title={ sprintf(
+					/* translators: %s: Box type, such as "Buy more, save more". */
+					__(
+						'Box type: %s',
+						'productboxes-mix-and-match-box-builder'
+					),
+					boxTypeTitle( config.type )
+				) }
+				initialOpen={ false }
+			>
+				<RadioControl
+					label={ __(
+						'Box type',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					hideLabelFromVision
+					help={ __(
+						'How the discount works. You can switch any time before the first order.',
+						'productboxes-mix-and-match-box-builder'
+					) }
+					selected={ config.type }
+					onChange={ pickType }
+					options={ [
+						{
+							value: 'tiered',
+							description: __(
+								'Shoppers fill one box. More items unlock a bigger discount.',
+								'productboxes-mix-and-match-box-builder'
+							),
+						},
+						{
+							value: 'fixed',
+							description: __(
+								'Shoppers choose a box size, then fill every slot.',
+								'productboxes-mix-and-match-box-builder'
+							),
+						},
+						{
+							value: 'bundle',
+							description: __(
+								'A set number of items for one price.',
+								'productboxes-mix-and-match-box-builder'
+							),
+						},
+						{
+							value: 'curated',
+							description: __(
+								'A ready-made set you choose. Taking the whole set saves more.',
+								'productboxes-mix-and-match-box-builder'
+							),
+						},
+					].map( ( option ) => ( {
+						...option,
+						label: boxTypeTitle( option.value ),
+					} ) ) }
+				/>
 			</PanelBody>
 		</Panel>
 	);

@@ -14,38 +14,36 @@ const tiers = [
 
 describe( 'box summaries (Home and Boxes)', () => {
 	it( 'names each stored type the way the design does', () => {
-		expect( boxTypeTitle( 'tiered' ) ).toBe(
-			'Bigger box, bigger discount'
-		);
-		expect( boxTypeTitle( 'fixed' ) ).toBe( 'Pick a box size' );
-		expect( boxTypeTitle( 'bundle' ) ).toBe( 'Set price bundle' );
+		expect( boxTypeTitle( 'tiered' ) ).toBe( 'Buy more, save more' );
+		expect( boxTypeTitle( 'fixed' ) ).toBe( 'Build a box' );
+		expect( boxTypeTitle( 'bundle' ) ).toBe( 'X for $Y deal' );
 	} );
 
 	it( 'writes the Boxes line for every type', () => {
 		expect(
 			boxSummary( { type: 'tiered', box: { capacity: 12 } }, money, 2 )
-		).toBe( 'Bigger box, bigger discount · up to 12' );
+		).toBe( 'Buy more, save more · up to 12' );
 		expect(
 			boxSummary(
 				{ type: 'fixed', sizes: [ { qty: 4 }, { qty: 6 } ] },
 				money,
 				2
 			)
-		).toBe( 'Pick a box size · 4 / 6' );
+		).toBe( 'Build a box · 4 / 6' );
 		expect(
 			boxSummary(
 				{ type: 'bundle', bundle: { qty: 3, price: 45 } },
 				money,
 				2
 			)
-		).toBe( 'Bundle price · 3 for $45.00' );
+		).toBe( 'X for $Y deal · 3 for $45.00' );
 		expect(
 			boxSummary(
 				{ type: 'bundle', bundle: { qty: 3, price: 0 } },
 				money,
 				2
 			)
-		).toBe( 'Bundle price · 3 items' );
+		).toBe( 'X for $Y deal · 3 items' );
 	} );
 
 	it( 'writes the Home line for every type', () => {

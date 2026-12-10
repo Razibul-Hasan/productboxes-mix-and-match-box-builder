@@ -5,7 +5,6 @@ import {
 	Notice,
 	Panel,
 	PanelBody,
-	RadioControl,
 	RangeControl,
 	SelectControl,
 	TextControl,
@@ -55,6 +54,12 @@ const COLOR_FIELDS = [
 	[ 'savings', 'Savings text' ],
 ];
 
+// Box types that draw their own view instead of the product grid and box summary.
+const CUSTOM_VIEWS = [ 'curated', 'fbt', 'quiz' ];
+
+// Templates that print a header of their own with the box's capacity and tiers.
+const HEADER_TEMPLATES = [ 'editorial', 'night', 'split' ];
+
 function DesignToggle( { label, help, value, onChange, options } ) {
 	return (
 		<ToggleGroupControl
@@ -74,6 +79,78 @@ function DesignToggle( { label, help, value, onChange, options } ) {
 				/>
 			) ) }
 		</ToggleGroupControl>
+	);
+}
+
+/**
+ * Templates as small pictures of their look: page, card and button colours.
+ * Real radio inputs underneath, so arrow keys and screen readers work as usual.
+ *
+ * @param {Object}   props
+ * @param {Array}    props.templates Templates to offer.
+ * @param {string}   props.value     Picked template id.
+ * @param {Function} props.onChange  Called with the new id.
+ */
+function TemplateCards( { templates, value, onChange } ) {
+	return (
+		<fieldset className="mmbb-tpl">
+			<legend className="mmbb-tpl__legend">
+				{ __( 'Template', 'productboxes-mix-and-match-box-builder' ) }
+			</legend>
+			<div className="mmbb-tpl__grid">
+				{ templates.map( ( item ) => {
+					const { colors } = item;
+					return (
+						<label
+							key={ item.id }
+							className="mmbb-tpl__card"
+							htmlFor={ 'mmbb-tpl-' + item.id }
+							data-picked={
+								item.id === value ? 'true' : undefined
+							}
+						>
+							<input
+								type="radio"
+								id={ 'mmbb-tpl-' + item.id }
+								name="mmbb-template"
+								className="mmbb-tpl__input"
+								value={ item.id }
+								checked={ item.id === value }
+								onChange={ () => onChange( item.id ) }
+							/>
+							<span
+								className="mmbb-tpl__art"
+								aria-hidden="true"
+								style={ { background: colors.background } }
+							>
+								<span
+									className="mmbb-tpl__line"
+									style={ { background: colors.text } }
+								/>
+								<span className="mmbb-tpl__tiles">
+									<span
+										style={ { background: colors.surface } }
+									/>
+									<span
+										style={ { background: colors.surface } }
+									/>
+									<span
+										style={ { background: colors.surface } }
+									/>
+								</span>
+								<span
+									className="mmbb-tpl__btn"
+									style={ { background: colors.accent } }
+								/>
+							</span>
+							<span className="mmbb-tpl__name">
+								{ item.name }
+							</span>
+						</label>
+					);
+				} ) }
+			</div>
+		</fieldset>
 	);
 }
 
@@ -103,11 +180,12 @@ function buttonRadius( button ) {
 		: null;
 }
 
-export default function DesignStep( { draft, errors, dispatch } ) {
+export default function DesignStep( { draft, dispatch } ) {
 	const design = normalizeDesign( draft.config.design );
-	const [ tab, setTab ] = useState( 'content' );
+	const [ tab, setTab ] = useState( 'template' );
 	const [ editing, setEditing ] = useState( 'accent' );
 	const [ matched, setMatched ] = useState( false );
+	const [ confirmReset, setConfirmReset ] = useState( false );
 	const theme = useRequest(
 		() =>
 			typeof getTheme === 'function'
@@ -209,12 +287,53 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 	const fallbackColors = templateColors( design.template );
 	const shownColor = ( key ) => design.colors[ key ] || fallbackColors[ key ];
 
+	// One edit, so a single Undo brings every style choice back.
 	const resetStyle = () =>
-		[ 'colors', 'typography', 'buttons', 'cards' ].forEach( ( key ) =>
-			set( key, { ...DESIGN_DEFAULTS[ key ] } )
-		);
+		dispatch( {
+			type: 'patch',
+			values: Object.fromEntries(
+				[ 'colors', 'typography', 'buttons', 'cards' ].map( ( key ) => [
+					'design.' + key,
+					{ ...DESIGN_DEFAULTS[ key ] },
+				] )
+			),
+		} );
 	const fixed = templateFixes( design.template );
+	const type = draft.config.type || 'tiered';
+	const fbt = type === 'fbt';
+	// Tiered, fixed and bundle boxes show the product grid, the box summary and its slots.
+	// A curated set, add-ons and a quiz draw their own view, so those options do nothing there.
+	const browse = ! CUSTOM_VIEWS.includes( type );
+	// Add-ons sit in a product page's summary column: templates with a big header of their
+	// own (capacity, tiers) don't fit there. A box that already uses one keeps it listed.
+	const templates = TEMPLATES.filter(
+		( item ) =>
+			! fbt ||
+			! HEADER_TEMPLATES.includes( item.id ) ||
+			item.id === design.template
+	);
 	const has = ( key ) => ! fixed.includes( key );
+	// Boxes from before the redesign keep their headline and intro at the top of the design;
+	// the storefront still shows those when the newer fields are empty, so the fields show them too.
+	const legacy = draft.config.design || {};
+	const shownText = ( field ) =>
+		design.content[ field ] || legacy[ field ] || '';
+	const setText = ( field, value ) => {
+		if ( ! legacy[ field ] ) {
+			set( 'content.' + field, value );
+			return;
+		}
+		// One edit that moves the text to its new home, so undo takes it back in one step.
+		dispatch( {
+			type: 'set',
+			path: 'design',
+			value: {
+				...legacy,
+				[ field ]: '',
+				content: { ...( legacy.content || {} ), [ field ]: value },
+			},
+		} );
+	};
 	const options = ( values ) =>
 		values.map( ( value ) => ( { value, label: value } ) );
 
@@ -262,19 +381,12 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 							'productboxes-mix-and-match-box-builder'
 						) }
 					</p>
-					<RadioControl
-						label={ __(
-							'Template',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						selected={ design.template }
-						options={ TEMPLATES.map( ( item ) => ( {
-							value: item.id,
-							label: item.name,
-						} ) ) }
+					<TemplateCards
+						templates={ templates }
+						value={ design.template }
 						onChange={ ( value ) => set( 'template', value ) }
 					/>
-					{ ! [ 'curated', 'fbt' ].includes( draft.config.type ) ? (
+					{ browse ? (
 						<DesignToggle
 							label={ __(
 								'Shopping flow',
@@ -304,19 +416,19 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 							] }
 						/>
 					) : null }
-					<Button variant="secondary" onClick={ resetStyle }>
+					<p className="mmbb-design__next">
 						{ __(
-							'Reset style to template defaults',
+							'Next, open Style to change colours and fonts, or Content to change the words shoppers see.',
 							'productboxes-mix-and-match-box-builder'
 						) }
-					</Button>
+					</p>
 				</div>
 			) : null }
 
 			{ tab === 'style' ? (
 				<>
 					<div className="mmbb-design__match">
-						<div>
+						<div className="mmbb-design__match-text">
 							<strong>
 								{ __(
 									'Match my site',
@@ -440,18 +552,20 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 							) }
 							initialOpen={ false }
 						>
-							<SelectControl
-								label={ __(
-									'Heading font',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								value={ design.typography.heading_font }
-								options={ fonts }
-								onChange={ ( value ) =>
-									set( 'typography.heading_font', value )
-								}
-								__nextHasNoMarginBottom
-							/>
+							{ ! fbt ? (
+								<SelectControl
+									label={ __(
+										'Heading font',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={ design.typography.heading_font }
+									options={ fonts }
+									onChange={ ( value ) =>
+										set( 'typography.heading_font', value )
+									}
+									__nextHasNoMarginBottom
+								/>
+							) : null }
 							<SelectControl
 								label={ __(
 									'Body font',
@@ -464,7 +578,7 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 								}
 								__nextHasNoMarginBottom
 							/>
-							{ has( 'typography.heading_size' ) ? (
+							{ ! fbt && has( 'typography.heading_size' ) ? (
 								<RangeControl
 									label={ __(
 										'Heading size',
@@ -481,29 +595,31 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 									}
 								/>
 							) : null }
-							<SelectControl
-								label={ __(
-									'Heading weight',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								value={ String(
-									design.typography.heading_weight
-								) }
-								options={ options( [
-									400, 500, 600, 700, 800,
-								] ).map( ( item ) => ( {
-									...item,
-									value: String( item.value ),
-									label: String( item.label ),
-								} ) ) }
-								onChange={ ( value ) =>
-									set(
-										'typography.heading_weight',
-										Number( value )
-									)
-								}
-								__nextHasNoMarginBottom
-							/>
+							{ ! fbt ? (
+								<SelectControl
+									label={ __(
+										'Heading weight',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={ String(
+										design.typography.heading_weight
+									) }
+									options={ options( [
+										400, 500, 600, 700, 800,
+									] ).map( ( item ) => ( {
+										...item,
+										value: String( item.value ),
+										label: String( item.label ),
+									} ) ) }
+									onChange={ ( value ) =>
+										set(
+											'typography.heading_weight',
+											Number( value )
+										)
+									}
+									__nextHasNoMarginBottom
+								/>
+							) : null }
 							<ToggleControl
 								label={ __(
 									'Uppercase button text',
@@ -523,39 +639,41 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 							) }
 							initialOpen={ false }
 						>
-							<DesignToggle
-								label={ __(
-									'Add button style',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								value={ design.buttons.style }
-								onChange={ ( value ) =>
-									set( 'buttons.style', value )
-								}
-								options={ [
-									[
-										__(
-											'Fill',
-											'productboxes-mix-and-match-box-builder'
-										),
-										'fill',
-									],
-									[
-										__(
-											'Outline',
-											'productboxes-mix-and-match-box-builder'
-										),
-										'outline',
-									],
-									[
-										__(
-											'Soft',
-											'productboxes-mix-and-match-box-builder'
-										),
-										'soft',
-									],
-								] }
-							/>
+							{ browse ? (
+								<DesignToggle
+									label={ __(
+										'Add button style',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={ design.buttons.style }
+									onChange={ ( value ) =>
+										set( 'buttons.style', value )
+									}
+									options={ [
+										[
+											__(
+												'Fill',
+												'productboxes-mix-and-match-box-builder'
+											),
+											'fill',
+										],
+										[
+											__(
+												'Outline',
+												'productboxes-mix-and-match-box-builder'
+											),
+											'outline',
+										],
+										[
+											__(
+												'Soft',
+												'productboxes-mix-and-match-box-builder'
+											),
+											'soft',
+										],
+									] }
+								/>
+							) : null }
 							<DesignToggle
 								label={ __(
 									'Size',
@@ -586,236 +704,261 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 								/>
 							) : null }
 						</PanelBody>
-						<PanelBody
-							title={ __(
-								'Product cards',
-								'productboxes-mix-and-match-box-builder'
-							) }
-							initialOpen={ false }
-						>
-							{ has( 'cards.columns' ) ? (
-								<RangeControl
-									label={ __(
-										'Products per row',
-										'productboxes-mix-and-match-box-builder'
-									) }
-									value={ design.cards.columns }
-									min={ 2 }
-									max={ 5 }
-									onChange={ ( value ) =>
-										set( 'cards.columns', value )
-									}
-								/>
-							) : null }
-							<DesignToggle
-								label={ __(
-									'Image shape',
+						{ ! fbt ? (
+							<PanelBody
+								title={ __(
+									'Product cards',
 									'productboxes-mix-and-match-box-builder'
 								) }
-								value={ design.cards.image_ratio }
-								onChange={ ( value ) =>
-									set( 'cards.image_ratio', value )
-								}
-								options={ [
-									[
-										__(
-											'Square',
+								initialOpen={ false }
+							>
+								{ browse && has( 'cards.columns' ) ? (
+									<RangeControl
+										label={ __(
+											'Products per row',
 											'productboxes-mix-and-match-box-builder'
-										),
-										'1/1',
-									],
-									[
-										__(
-											'Portrait',
+										) }
+										value={ design.cards.columns }
+										min={ 2 }
+										max={ 5 }
+										onChange={ ( value ) =>
+											set( 'cards.columns', value )
+										}
+									/>
+								) : null }
+								{ browse ? (
+									<>
+										<DesignToggle
+											label={ __(
+												'Image shape',
+												'productboxes-mix-and-match-box-builder'
+											) }
+											value={ design.cards.image_ratio }
+											onChange={ ( value ) =>
+												set(
+													'cards.image_ratio',
+													value
+												)
+											}
+											options={ [
+												[
+													__(
+														'Square',
+														'productboxes-mix-and-match-box-builder'
+													),
+													'1/1',
+												],
+												[
+													__(
+														'Portrait',
+														'productboxes-mix-and-match-box-builder'
+													),
+													'4/5',
+												],
+												[
+													__(
+														'Wide',
+														'productboxes-mix-and-match-box-builder'
+													),
+													'4/3',
+												],
+											] }
+										/>
+										<DesignToggle
+											label={ __(
+												'Image fit',
+												'productboxes-mix-and-match-box-builder'
+											) }
+											value={ design.cards.image_fit }
+											onChange={ ( value ) =>
+												set( 'cards.image_fit', value )
+											}
+											options={ [
+												[
+													__(
+														'Fill',
+														'productboxes-mix-and-match-box-builder'
+													),
+													'cover',
+												],
+												[
+													__(
+														'Fit',
+														'productboxes-mix-and-match-box-builder'
+													),
+													'contain',
+												],
+											] }
+										/>
+									</>
+								) : null }
+								{ has( 'cards.radius' ) ? (
+									<RangeControl
+										label={ __(
+											'Card corner radius',
 											'productboxes-mix-and-match-box-builder'
-										),
-										'4/5',
-									],
-									[
-										__(
-											'Wide',
+										) }
+										value={ design.cards.radius }
+										min={ 0 }
+										max={ 32 }
+										onChange={ ( value ) =>
+											set( 'cards.radius', value )
+										}
+									/>
+								) : null }
+								{ has( 'cards.shadow' ) ? (
+									<SelectControl
+										label={ __(
+											'Card shadow',
 											'productboxes-mix-and-match-box-builder'
-										),
-										'4/3',
-									],
-								] }
-							/>
-							<DesignToggle
-								label={ __(
-									'Image fit',
+										) }
+										value={ design.cards.shadow }
+										options={ options( [
+											'none',
+											'soft',
+											'strong',
+										] ) }
+										onChange={ ( value ) =>
+											set( 'cards.shadow', value )
+										}
+										__nextHasNoMarginBottom
+									/>
+								) : null }
+								{ browse ? (
+									<>
+										<ToggleControl
+											label={ __(
+												'Show compare-at price',
+												'productboxes-mix-and-match-box-builder'
+											) }
+											checked={
+												design.cards.show_compare_price
+											}
+											onChange={ ( value ) =>
+												set(
+													'cards.show_compare_price',
+													value
+												)
+											}
+											__nextHasNoMarginBottom
+										/>
+										<ToggleControl
+											label={ __(
+												'Show sale badge',
+												'productboxes-mix-and-match-box-builder'
+											) }
+											checked={
+												design.cards.show_sale_badge
+											}
+											onChange={ ( value ) =>
+												set(
+													'cards.show_sale_badge',
+													value
+												)
+											}
+											__nextHasNoMarginBottom
+										/>
+									</>
+								) : null }
+							</PanelBody>
+						) : null }
+						{ browse ? (
+							<PanelBody
+								title={ __(
+									'Box summary',
 									'productboxes-mix-and-match-box-builder'
 								) }
-								value={ design.cards.image_fit }
-								onChange={ ( value ) =>
-									set( 'cards.image_fit', value )
-								}
-								options={ [
-									[
-										__(
-											'Fill',
+								initialOpen={ false }
+							>
+								{ has( 'summary.position' ) ? (
+									<DesignToggle
+										label={ __(
+											'Where the box sits',
 											'productboxes-mix-and-match-box-builder'
-										),
-										'cover',
-									],
-									[
-										__(
-											'Fit',
-											'productboxes-mix-and-match-box-builder'
-										),
-										'contain',
-									],
-								] }
-							/>
-							{ has( 'cards.radius' ) ? (
-								<RangeControl
-									label={ __(
-										'Card corner radius',
-										'productboxes-mix-and-match-box-builder'
-									) }
-									value={ design.cards.radius }
-									min={ 0 }
-									max={ 32 }
-									onChange={ ( value ) =>
-										set( 'cards.radius', value )
-									}
-								/>
-							) : null }
-							{ has( 'cards.shadow' ) ? (
-								<SelectControl
-									label={ __(
-										'Card shadow',
-										'productboxes-mix-and-match-box-builder'
-									) }
-									value={ design.cards.shadow }
-									options={ options( [
-										'none',
-										'soft',
-										'strong',
-									] ) }
-									onChange={ ( value ) =>
-										set( 'cards.shadow', value )
-									}
-									__nextHasNoMarginBottom
-								/>
-							) : null }
-							<ToggleControl
-								label={ __(
-									'Show compare-at price',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								checked={ design.cards.show_compare_price }
-								onChange={ ( value ) =>
-									set( 'cards.show_compare_price', value )
-								}
-								__nextHasNoMarginBottom
-							/>
-							<ToggleControl
-								label={ __(
-									'Show sale badge',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								checked={ design.cards.show_sale_badge }
-								onChange={ ( value ) =>
-									set( 'cards.show_sale_badge', value )
-								}
-								__nextHasNoMarginBottom
-							/>
-						</PanelBody>
-						<PanelBody
-							title={ __(
-								'Box summary',
-								'productboxes-mix-and-match-box-builder'
-							) }
-							initialOpen={ false }
-						>
-							{ has( 'summary.position' ) ? (
+										) }
+										value={ design.summary.position }
+										onChange={ ( value ) =>
+											set( 'summary.position', value )
+										}
+										options={ [
+											[
+												__(
+													'Left',
+													'productboxes-mix-and-match-box-builder'
+												),
+												'left',
+											],
+											[
+												__(
+													'Right',
+													'productboxes-mix-and-match-box-builder'
+												),
+												'right',
+											],
+											[
+												__(
+													'Bottom bar',
+													'productboxes-mix-and-match-box-builder'
+												),
+												'bar',
+											],
+										] }
+									/>
+								) : null }
 								<DesignToggle
 									label={ __(
-										'Where the box sits',
+										'Progress',
 										'productboxes-mix-and-match-box-builder'
 									) }
-									value={ design.summary.position }
+									value={ design.summary.progress }
 									onChange={ ( value ) =>
-										set( 'summary.position', value )
+										set( 'summary.progress', value )
 									}
 									options={ [
 										[
 											__(
-												'Left',
-												'productboxes-mix-and-match-box-builder'
-											),
-											'left',
-										],
-										[
-											__(
-												'Right',
-												'productboxes-mix-and-match-box-builder'
-											),
-											'right',
-										],
-										[
-											__(
-												'Bottom bar',
+												'Bar',
 												'productboxes-mix-and-match-box-builder'
 											),
 											'bar',
 										],
+										[
+											__(
+												'Segments',
+												'productboxes-mix-and-match-box-builder'
+											),
+											'segments',
+										],
 									] }
 								/>
-							) : null }
-							<DesignToggle
-								label={ __(
-									'Progress',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								value={ design.summary.progress }
-								onChange={ ( value ) =>
-									set( 'summary.progress', value )
-								}
-								options={ [
-									[
-										__(
-											'Bar',
-											'productboxes-mix-and-match-box-builder'
-										),
-										'bar',
-									],
-									[
-										__(
-											'Segments',
-											'productboxes-mix-and-match-box-builder'
-										),
-										'segments',
-									],
-								] }
-							/>
-							<DesignToggle
-								label={ __(
-									'Box slots',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								value={ design.summary.slots }
-								onChange={ ( value ) =>
-									set( 'summary.slots', value )
-								}
-								options={ [
-									[
-										__(
-											'Photos',
-											'productboxes-mix-and-match-box-builder'
-										),
-										'photos',
-									],
-									[
-										__(
-											'Numbers',
-											'productboxes-mix-and-match-box-builder'
-										),
-										'numbers',
-									],
-								] }
-							/>
-						</PanelBody>
+								<DesignToggle
+									label={ __(
+										'Box slots',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={ design.summary.slots }
+									onChange={ ( value ) =>
+										set( 'summary.slots', value )
+									}
+									options={ [
+										[
+											__(
+												'Photos',
+												'productboxes-mix-and-match-box-builder'
+											),
+											'photos',
+										],
+										[
+											__(
+												'Numbers',
+												'productboxes-mix-and-match-box-builder'
+											),
+											'numbers',
+										],
+									] }
+								/>
+							</PanelBody>
+						) : null }
 						<PanelBody
 							title={ __(
 								'Spacing and width',
@@ -906,24 +1049,56 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 							) : null }
 						</PanelBody>
 					</Panel>
+					<div className="mmbb-design__pane mmbb-design__reset">
+						{ confirmReset ? (
+							<Notice
+								status="warning"
+								isDismissible={ false }
+								actions={ [
+									{
+										label: __(
+											'Reset style',
+											'productboxes-mix-and-match-box-builder'
+										),
+										variant: 'primary',
+										onClick: () => {
+											resetStyle();
+											setConfirmReset( false );
+										},
+									},
+									{
+										label: __(
+											'Cancel',
+											'productboxes-mix-and-match-box-builder'
+										),
+										variant: 'tertiary',
+										onClick: () => setConfirmReset( false ),
+									},
+								] }
+							>
+								{ __(
+									'This clears your colours, fonts, buttons and card settings, and uses the template’s own again. You can undo it.',
+									'productboxes-mix-and-match-box-builder'
+								) }
+							</Notice>
+						) : (
+							<Button
+								variant="tertiary"
+								isDestructive
+								onClick={ () => setConfirmReset( true ) }
+							>
+								{ __(
+									'Reset style to template defaults',
+									'productboxes-mix-and-match-box-builder'
+								) }
+							</Button>
+						) }
+					</div>
 				</>
 			) : null }
 
 			{ tab === 'content' ? (
 				<div className="mmbb-design__pane">
-					<TextControl
-						label={ __(
-							'Campaign name',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						value={ draft.title }
-						__next40pxDefaultSize
-						help={ errors.title }
-						onChange={ ( value ) =>
-							dispatch( { type: 'title', value } )
-						}
-						__nextHasNoMarginBottom
-					/>
 					<BoxImageField
 						value={ draft.config.image_id || 0 }
 						onChange={ ( value ) =>
@@ -934,125 +1109,146 @@ export default function DesignStep( { draft, errors, dispatch } ) {
 							} )
 						}
 					/>
-					<ToggleControl
-						label={ __(
-							'Show headline',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						checked={ design.content.show_headline }
-						onChange={ ( value ) =>
-							set( 'content.show_headline', value )
-						}
-						__nextHasNoMarginBottom
-					/>
-					{ design.content.show_headline ? (
-						<TextareaControl
+					{ ! fbt ? (
+						<>
+							<ToggleControl
+								label={ __(
+									'Show headline',
+									'productboxes-mix-and-match-box-builder'
+								) }
+								checked={ design.content.show_headline }
+								onChange={ ( value ) =>
+									set( 'content.show_headline', value )
+								}
+								__nextHasNoMarginBottom
+							/>
+							{ design.content.show_headline ? (
+								<TextareaControl
+									label={ __(
+										'Headline',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={ shownText( 'headline' ) }
+									placeholder={ draft.title }
+									help={ __(
+										'Leave empty to show the box name.',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									onChange={ ( value ) =>
+										setText( 'headline', value )
+									}
+									__nextHasNoMarginBottom
+								/>
+							) : null }
+							<ToggleControl
+								label={ __(
+									'Show short intro',
+									'productboxes-mix-and-match-box-builder'
+								) }
+								checked={ design.content.show_intro }
+								onChange={ ( value ) =>
+									set( 'content.show_intro', value )
+								}
+								__nextHasNoMarginBottom
+							/>
+							{ design.content.show_intro ? (
+								<TextareaControl
+									label={ __(
+										'Short intro',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={ shownText( 'intro' ) }
+									onChange={ ( value ) =>
+										setText( 'intro', value )
+									}
+									__nextHasNoMarginBottom
+								/>
+							) : null }
+						</>
+					) : null }
+					{ type === 'tiered' ? (
+						<ToggleControl
 							label={ __(
-								'Headline',
+								'Show discount graph',
 								'productboxes-mix-and-match-box-builder'
 							) }
-							value={ design.content.headline }
+							checked={ design.summary.show_ladder }
 							onChange={ ( value ) =>
-								set( 'content.headline', value )
+								set( 'summary.show_ladder', value )
 							}
 							__nextHasNoMarginBottom
 						/>
 					) : null }
-					<ToggleControl
-						label={ __(
-							'Show short intro',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						checked={ design.content.show_intro }
-						onChange={ ( value ) =>
-							set( 'content.show_intro', value )
-						}
-						__nextHasNoMarginBottom
-					/>
-					{ design.content.show_intro ? (
-						<TextareaControl
+					{ ! fbt ? (
+						<ToggleControl
 							label={ __(
-								'Short intro',
+								'Show sticker',
 								'productboxes-mix-and-match-box-builder'
 							) }
-							value={ design.content.intro }
+							checked={ design.show_stickers }
 							onChange={ ( value ) =>
-								set( 'content.intro', value )
+								set( 'show_stickers', value )
 							}
 							__nextHasNoMarginBottom
 						/>
 					) : null }
-					<ToggleControl
-						label={ __(
-							'Show discount graph',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						checked={ design.summary.show_ladder }
-						onChange={ ( value ) =>
-							set( 'summary.show_ladder', value )
-						}
-						__nextHasNoMarginBottom
-					/>
-					<ToggleControl
-						label={ __(
-							'Show sticker',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						checked={ design.show_stickers }
-						onChange={ ( value ) => set( 'show_stickers', value ) }
-						__nextHasNoMarginBottom
-					/>
-					<ToggleControl
-						label={ __(
-							'Show sort menu',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						help={ __(
-							'Lets shoppers sort products by price or name.',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						checked={ design.content.show_sort !== false }
-						onChange={ ( value ) =>
-							set( 'content.show_sort', value )
-						}
-						__nextHasNoMarginBottom
-					/>
-					<TextControl
-						label={ __(
-							'Add button',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						value={ design.content.add_label }
-						placeholder={ __(
-							'Add to box',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						__next40pxDefaultSize
-						onChange={ ( value ) =>
-							set( 'content.add_label', value )
-						}
-						__nextHasNoMarginBottom
-					/>
-					<TextControl
-						label={ __(
-							'Cart button',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						value={ design.content.cart_label }
-						placeholder={ __(
-							'Add box to cart',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						help={ __(
-							'Leave empty to use the default.',
-							'productboxes-mix-and-match-box-builder'
-						) }
-						__next40pxDefaultSize
-						onChange={ ( value ) =>
-							set( 'content.cart_label', value )
-						}
-						__nextHasNoMarginBottom
-					/>
+					{ browse ? (
+						<>
+							<ToggleControl
+								label={ __(
+									'Show sort menu',
+									'productboxes-mix-and-match-box-builder'
+								) }
+								help={ __(
+									'Lets shoppers sort products by price or name.',
+									'productboxes-mix-and-match-box-builder'
+								) }
+								checked={ design.content.show_sort !== false }
+								onChange={ ( value ) =>
+									set( 'content.show_sort', value )
+								}
+								__nextHasNoMarginBottom
+							/>
+							<TextControl
+								label={ __(
+									'Add button',
+									'productboxes-mix-and-match-box-builder'
+								) }
+								value={ design.content.add_label }
+								placeholder={ __(
+									'Add to box',
+									'productboxes-mix-and-match-box-builder'
+								) }
+								__next40pxDefaultSize
+								onChange={ ( value ) =>
+									set( 'content.add_label', value )
+								}
+								__nextHasNoMarginBottom
+							/>
+						</>
+					) : null }
+					{ ! fbt ? (
+						<TextControl
+							label={ __(
+								'Cart button',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							value={ design.content.cart_label }
+							placeholder={ __(
+								'Add box to cart',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							help={ __(
+								'Leave empty to use the default.',
+								'productboxes-mix-and-match-box-builder'
+							) }
+							__next40pxDefaultSize
+							onChange={ ( value ) =>
+								set( 'content.cart_label', value )
+							}
+							__nextHasNoMarginBottom
+						/>
+					) : null }
 				</div>
 			) : null }
 		</div>

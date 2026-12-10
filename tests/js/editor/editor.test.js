@@ -136,6 +136,10 @@ function open( step ) {
 }
 
 async function choosePage() {
+	// A box with no page yet starts on "Create a new page".
+	fireEvent.click(
+		await screen.findByRole( 'radio', { name: /Add to a page I have/ } )
+	);
 	const select = await screen.findByLabelText( 'Page' );
 	await screen.findByRole( 'option', { name: 'Shop' } );
 	fireEvent.change( select, { target: { value: '22' } } );
@@ -177,13 +181,8 @@ afterEach( () => {
 	jest.useRealTimers();
 } );
 
-const nameField = async () => {
-	const content = screen.queryByRole( 'button', { name: 'Content' } );
-	if ( content ) {
-		fireEvent.click( content );
-	}
-	return screen.findByLabelText( 'Campaign name' );
-};
+// The box name sits at the top of the side panel on every step.
+const nameField = () => screen.findByLabelText( 'Box name' );
 // Picks a button of a segmented control. Its tooltip updates state a moment later.
 const chooseOption = ( name ) =>
 	act( async () => {
@@ -231,7 +230,7 @@ describe( 'box editor', () => {
 		).toBe( 'http://localhost/wp-admin/admin.php?page=mmbb-campaigns' );
 		expect(
 			screen
-				.getByRole( 'button', { name: /Design/ } )
+				.getByRole( 'button', { name: /Look/ } )
 				.getAttribute( 'aria-current' )
 		).toBe( 'step' );
 		expect( screen.getByRole( 'button', { name: 'Undo' } ) ).toHaveProperty(
@@ -369,7 +368,7 @@ describe( 'box editor', () => {
 		open( 'products' );
 		await screen.findByText( 'Add products' );
 		fireEvent.click(
-			screen.getByRole( 'button', { name: 'Continue to discounts' } )
+			screen.getByRole( 'button', { name: 'Next: Discount' } )
 		);
 		expect(
 			await screen.findAllByText( 'Pick at least one product.' )
@@ -381,12 +380,12 @@ describe( 'box editor', () => {
 		open( 'products' );
 		await screen.findByText( 'Add products' );
 		fireEvent.click(
-			screen.getByRole( 'button', { name: 'Continue to discounts' } )
+			screen.getByRole( 'button', { name: 'Next: Discount' } )
 		);
 		expect( await screen.findByText( 'Discount tiers' ) ).toBeTruthy();
 		expect( window.location.search ).toContain( 'step=discounts' );
 		// The schedule moved here from Basics.
-		expect( screen.getByText( 'Schedule' ) ).toBeTruthy();
+		expect( screen.getByText( 'Schedule: always on' ) ).toBeTruthy();
 		const done = screen.getByRole( 'button', { name: 'Products' } );
 		expect( done.getAttribute( 'aria-current' ) ).toBeNull();
 		expect( done.querySelector( 'svg' ) ).toBeTruthy();
@@ -406,9 +405,7 @@ describe( 'box editor', () => {
 		);
 		open( 'rules' );
 		await screen.findByText( 'Discount tiers' );
-		fireEvent.click(
-			screen.getByRole( 'button', { name: 'Continue to design' } )
-		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Next: Look' } ) );
 		expect(
 			await screen.findByText( 'Needs more items than the row above.' )
 		).toBeTruthy();
@@ -436,8 +433,12 @@ describe( 'box editor', () => {
 		expect(
 			screen.queryByText( 'Allow the same product twice' )
 		).toBeNull();
+		// Switching the box type is rare, so its panel sits last and starts closed.
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Box type: Product bundle' } )
+		);
 		expect(
-			screen.getByRole( 'radio', { name: 'Curated set' } ).checked
+			screen.getByRole( 'radio', { name: 'Product bundle' } ).checked
 		).toBe( true );
 	} );
 
@@ -456,9 +457,7 @@ describe( 'box editor', () => {
 		);
 		open( 'rules' );
 		await screen.findByText( 'Full set discount' );
-		fireEvent.click(
-			screen.getByRole( 'button', { name: 'Continue to design' } )
-		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Next: Look' } ) );
 		expect(
 			await screen.findByText(
 				'Set a discount above zero for the full set.'
@@ -512,7 +511,7 @@ describe( 'box editor', () => {
 		).toBeTruthy();
 		await chooseOption( 'Step by step' );
 		await chooseOption( 'Content' );
-		await screen.findByLabelText( 'Campaign name' );
+		await screen.findByLabelText( 'Box name' );
 		await chooseOption( 'Template' );
 		expect(
 			screen.getByRole( 'radio', { name: 'Step by step' } ).checked
@@ -524,18 +523,37 @@ describe( 'box editor', () => {
 		open( 'design' );
 		await nameField();
 		await chooseOption( 'Template' );
-		expect(
-			screen.getByText( 'Reset style to template defaults' )
-		).toBeTruthy();
+		expect( screen.getByText( /^Next, open Style/ ) ).toBeTruthy();
 		expect( screen.queryByText( 'Shopping flow' ) ).toBeNull();
 	} );
 
+	it( 'hides the gift note names and no-prices slip in the one page flow, which never asks for them', async () => {
+		open( 'rules' );
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Extras: none on' } )
+		);
+		await screen.findByText( 'Gift wrap' );
+		fireEvent.click( screen.getByLabelText( 'Gift message' ) );
+		expect(
+			screen.queryByLabelText( 'Ask who it’s to and from' )
+		).toBeNull();
+		expect(
+			screen.queryByLabelText( 'Offer a packing slip without prices' )
+		).toBeNull();
+	} );
+
 	it( 'asks for gift note names only with the gift message, and offers no-prices on its own', async () => {
+		api.getCampaign.mockResolvedValue(
+			campaign(
+				{},
+				{ design: { ...baseConfig().design, flow: 'steps' } }
+			)
+		);
 		open( 'rules' );
 		const names = 'Ask who it’s to and from';
 		const prices = 'Offer a packing slip without prices';
 		fireEvent.click(
-			await screen.findByRole( 'button', { name: 'Extras' } )
+			await screen.findByRole( 'button', { name: 'Extras: none on' } )
 		);
 		await screen.findByText( 'Gift wrap' );
 		expect( screen.queryByLabelText( names ) ).toBeNull();
@@ -589,9 +607,7 @@ describe( 'box editor', () => {
 	it( 'names the first step Suggestions for a product page block', async () => {
 		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
 		open( 'products' );
-		expect(
-			await screen.findByText( 'What shoppers are offered' )
-		).toBeTruthy();
+		expect( await screen.findByText( 'Choose suggestions' ) ).toBeTruthy();
 		expect(
 			screen.getByRole( 'button', { name: /Suggestions/ } )
 		).toBeTruthy();
@@ -603,7 +619,7 @@ describe( 'box editor', () => {
 	it( 'has the block, tier and coupon rules, and no box size, steps or extras, for a product page block', async () => {
 		api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
 		open( 'rules' );
-		expect( await screen.findByText( 'Product page block' ) ).toBeTruthy();
+		expect( await screen.findByText( 'Block settings' ) ).toBeTruthy();
 		expect(
 			screen.getByText( 'Count includes the product on the page.' )
 		).toBeTruthy();
@@ -613,10 +629,10 @@ describe( 'box editor', () => {
 			screen.getByLabelText( 'Block title' ).getAttribute( 'placeholder' )
 		).toBe( 'Frequently bought together' );
 		expect( screen.getByLabelText( 'Block title' ).maxLength ).toBe( 80 );
-		expect( screen.queryByText( 'Campaign type' ) ).toBeNull();
-		expect( screen.queryByText( 'Box rules' ) ).toBeNull();
+		expect( screen.queryByText( /^Box type/ ) ).toBeNull();
+		expect( screen.queryByText( /^Box rules/ ) ).toBeNull();
 		expect( screen.queryByText( 'Box holds up to' ) ).toBeNull();
-		expect( screen.queryByText( 'Extras' ) ).toBeNull();
+		expect( screen.queryByText( /^Extras/ ) ).toBeNull();
 		expect( screen.queryByText( 'Gift wrap' ) ).toBeNull();
 	} );
 
@@ -640,10 +656,8 @@ describe( 'box editor', () => {
 			campaign( {}, fbtConfig( { max: 2 } ) )
 		);
 		open( 'rules' );
-		await screen.findByText( 'Product page block' );
-		fireEvent.click(
-			screen.getByRole( 'button', { name: 'Continue to design' } )
-		);
+		await screen.findByText( 'Block settings' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Next: Look' } ) );
 		expect(
 			await screen.findAllByText( 'Can’t be more than the block offers.' )
 		).toBeTruthy();
@@ -654,9 +668,7 @@ describe( 'box editor', () => {
 		open( 'design' );
 		await nameField();
 		await chooseOption( 'Template' );
-		expect(
-			screen.getByText( 'Reset style to template defaults' )
-		).toBeTruthy();
+		expect( screen.getByText( /^Next, open Style/ ) ).toBeTruthy();
 		expect( screen.queryByText( 'Shopping flow' ) ).toBeNull();
 	} );
 
@@ -702,7 +714,7 @@ describe( 'box editor', () => {
 		open( 'products' );
 		await screen.findByText( 'Suggested products' );
 		fireEvent.click(
-			screen.getByRole( 'button', { name: 'Continue to discounts' } )
+			screen.getByRole( 'button', { name: 'Next: Discount' } )
 		);
 		expect(
 			(
@@ -712,7 +724,7 @@ describe( 'box editor', () => {
 			)[ 0 ]
 		).toBeTruthy();
 		expect(
-			screen.getByRole( 'button', { name: 'Continue to discounts' } )
+			screen.getByRole( 'button', { name: 'Next: Discount' } )
 		).toBeTruthy();
 	} );
 
@@ -721,9 +733,9 @@ describe( 'box editor', () => {
 		open( 'products' );
 		await screen.findAllByText( 'Sold-out products are never suggested.' );
 		fireEvent.click(
-			screen.getByRole( 'button', { name: 'Continue to discounts' } )
+			screen.getByRole( 'button', { name: 'Next: Discount' } )
 		);
-		expect( await screen.findByText( 'Product page block' ) ).toBeTruthy();
+		expect( await screen.findByText( 'Block settings' ) ).toBeTruthy();
 	} );
 
 	it( 'publishes a product page block on its picked pages without making a page', async () => {
@@ -833,7 +845,17 @@ describe( 'box editor', () => {
 		await nameField();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Publish' } ) );
 		expect( await screen.findByRole( 'dialog' ) ).toBeTruthy();
+		// A box with no page yet starts on a new page, so it can go live in one click.
+		expect(
+			screen.getByRole( 'radio', { name: /Create a new page/ } ).checked
+		).toBe( true );
+		fireEvent.click(
+			screen.getByRole( 'radio', { name: /Add to a page I have/ } )
+		);
+		// Until a page is picked, the dialog says why Publish is greyed out.
+		expect( screen.getByText( 'Choose a page to publish.' ) ).toBeTruthy();
 		await choosePage();
+		expect( screen.queryByText( 'Choose a page to publish.' ) ).toBeNull();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Publish' } ) );
 
 		await waitFor( () => expect( api.publishCampaign ).toHaveBeenCalled() );
@@ -916,7 +938,9 @@ describe( 'box editor', () => {
 				name: 'Show a countdown in the last 3 days',
 			} )
 		);
-		fireEvent.click( screen.getByRole( 'button', { name: 'Publish' } ) );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Create page and publish' } )
+		);
 
 		await waitFor( () =>
 			expect( api.publishCampaign ).toHaveBeenCalledWith( 5, {
@@ -956,6 +980,62 @@ describe( 'box editor', () => {
 				page_slug: '',
 			} )
 		);
+	} );
+
+	it( 'saves edits made while an earlier save was running before it publishes', async () => {
+		let finishFirst;
+		api.saveCampaign.mockImplementationOnce(
+			( id, payload ) =>
+				new Promise( ( resolve ) => {
+					finishFirst = () =>
+						resolve(
+							campaign( { title: payload.title }, payload.config )
+						);
+				} )
+		);
+		api.publishCampaign.mockImplementation( () =>
+			Promise.resolve(
+				campaign( {
+					title: api.saveCampaign.mock.calls.at( -1 )[ 1 ].title,
+					status: 'active',
+					post_status: 'publish',
+				} )
+			)
+		);
+		open( 'design' );
+		fireEvent.change( await nameField(), {
+			target: { value: 'Summer box' },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save draft' } ) );
+		await waitFor( () =>
+			expect( api.saveCampaign ).toHaveBeenCalledTimes( 1 )
+		);
+		// A second edit while the first save is still on its way.
+		fireEvent.change( await nameField(), {
+			target: { value: 'Winter box' },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Publish' } ) );
+		fireEvent.click(
+			await screen.findByRole( 'radio', { name: /I’ll place it myself/ } )
+		);
+		fireEvent.click(
+			within( screen.getByRole( 'dialog' ) ).getByRole( 'button', {
+				name: 'Publish',
+			} )
+		);
+		await act( async () => {
+			finishFirst();
+		} );
+		await waitFor( () => expect( api.publishCampaign ).toHaveBeenCalled() );
+		expect( api.saveCampaign ).toHaveBeenCalledTimes( 2 );
+		expect( api.saveCampaign.mock.calls[ 1 ][ 1 ].title ).toBe(
+			'Winter box'
+		);
+		expect( api.saveCampaign.mock.invocationCallOrder[ 1 ] ).toBeLessThan(
+			api.publishCampaign.mock.invocationCallOrder[ 0 ]
+		);
+		expect( await screen.findByText( 'Your box is live' ) ).toBeTruthy();
+		expect( ( await nameField() ).value ).toBe( 'Winter box' );
 	} );
 
 	it( 'switches the preview between desktop, tablet and phone and remembers it', async () => {
@@ -1038,5 +1118,465 @@ describe( 'box editor', () => {
 		expect( await screen.findByText( 'Campaign not found.' ) ).toBeTruthy();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Try again' } ) );
 		expect( ( await nameField() ).value ).toBe( 'Holiday box' );
+	} );
+
+	describe( 'step flow', () => {
+		const stepNav = () =>
+			within( screen.getByRole( 'navigation', { name: 'Steps' } ) );
+		const navLabels = () =>
+			stepNav()
+				.getAllByRole( 'button' )
+				.map( ( button ) => button.textContent );
+
+		it( 'names the steps for a tiered box and shows Publish as the last stop', async () => {
+			open( 'products' );
+			await screen.findByText( 'Add products' );
+			expect( navLabels() ).toEqual( [
+				'1Products',
+				'2Discount',
+				'3Look',
+				'4Publish',
+			] );
+			expect(
+				screen.getByRole( 'heading', { name: 'Pick the products' } )
+			).toBeTruthy();
+			expect(
+				screen.getByRole( 'complementary', {
+					name: 'Pick the products',
+				} )
+			).toBeTruthy();
+		} );
+
+		it( 'names the steps for a curated set', async () => {
+			api.getCampaign.mockResolvedValue(
+				campaign(
+					{},
+					{
+						type: 'curated',
+						curated: {
+							discount_type: 'percent',
+							value: 10,
+							required: [],
+						},
+					}
+				)
+			);
+			open( 'products' );
+			await screen.findByText( 'Add products' );
+			expect( navLabels() ).toEqual( [
+				'1The set',
+				'2Set discount',
+				'3Look',
+				'4Publish',
+			] );
+			expect(
+				screen.getByRole( 'heading', { name: 'Build the set' } )
+			).toBeTruthy();
+		} );
+
+		it( 'names the steps for a Frequently bought together block, ending at Publish', async () => {
+			api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+			open( 'products' );
+			await screen.findByText( 'Choose suggestions' );
+			expect( navLabels() ).toEqual( [
+				'1Suggestions',
+				'2Discount',
+				'3Look',
+				'4Publish',
+			] );
+		} );
+
+		it( 'moves to the next step from the Next button', async () => {
+			open( 'products' );
+			await screen.findByText( 'Add products' );
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Next: Discount' } )
+			);
+			expect(
+				await screen.findByRole( 'heading', {
+					name: 'Set the discount',
+				} )
+			).toBeTruthy();
+			expect( window.location.search ).toContain( 'step=discounts' );
+			expect(
+				screen.getByRole( 'button', { name: 'Next: Look' } )
+			).toBeTruthy();
+			expect(
+				stepNav()
+					.getByRole( 'button', { name: 'Discount' } )
+					.getAttribute( 'aria-current' )
+			).toBe( 'step' );
+		} );
+
+		it( 'opens Publish from the last step', async () => {
+			open( 'design' );
+			await nameField();
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Next: Publish' } )
+			);
+			expect(
+				await screen.findByText( 'Publish Holiday box' )
+			).toBeTruthy();
+		} );
+
+		it( 'opens Publish from the stepper too', async () => {
+			open( 'products' );
+			await screen.findByText( 'Add products' );
+			fireEvent.click(
+				stepNav().getByRole( 'button', { name: 'Last step: Publish' } )
+			);
+			expect(
+				await screen.findByText( 'Publish Holiday box' )
+			).toBeTruthy();
+		} );
+
+		it( 'sums up a tiered box by how much it holds, not its top tier', async () => {
+			api.getCampaign.mockResolvedValue(
+				campaign(
+					{},
+					{
+						tiers: [
+							{ qty: 4, discount_type: 'percent', value: 10 },
+							{ qty: 6, discount_type: 'percent', value: 15 },
+						],
+					}
+				)
+			);
+			open( 'products' );
+			await screen.findByText( 'Add products' );
+			fireEvent.click(
+				stepNav().getByRole( 'button', { name: 'Last step: Publish' } )
+			);
+			const dialog = await screen.findByRole( 'dialog' );
+			expect( dialog.textContent ).toContain( 'Up to 12 items' );
+			expect( dialog.textContent ).not.toContain( 'Up to 6 items' );
+		} );
+
+		it( 'ends a Frequently bought together block at Publish', async () => {
+			api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+			open( 'design' );
+			await nameField();
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Next: Publish' } )
+			);
+			expect(
+				await screen.findByText( 'Show on these product pages' )
+			).toBeTruthy();
+		} );
+
+		it( 'marks a visited step with a problem as needing attention', async () => {
+			api.getCampaign.mockResolvedValue(
+				campaign(
+					{},
+					{ products: { ...baseConfig().products, ids: [] } }
+				)
+			);
+			open( 'products' );
+			await screen.findByText( 'Add products' );
+			fireEvent.click(
+				stepNav().getByRole( 'button', { name: 'Look' } )
+			);
+			const flagged = await screen.findByRole( 'button', {
+				name: 'Products, needs attention',
+			} );
+			expect( flagged.textContent ).toContain( '!' );
+			expect( flagged.getAttribute( 'aria-current' ) ).toBeNull();
+		} );
+
+		it( 'lets the box be renamed from the side head on any step', async () => {
+			open( 'products' );
+			const name = await nameField();
+			expect( name.value ).toBe( 'Holiday box' );
+			fireEvent.change( name, { target: { value: 'Summer box' } } );
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Save draft' } )
+			);
+			await waitFor( () =>
+				expect( api.saveCampaign ).toHaveBeenCalled()
+			);
+			expect( api.saveCampaign.mock.calls[ 0 ][ 1 ].title ).toBe(
+				'Summer box'
+			);
+		} );
+
+		it( 'opens the Look step on its templates', async () => {
+			open( 'design' );
+			expect(
+				( await screen.findByRole( 'radio', { name: 'Template' } ) )
+					.checked
+			).toBe( true );
+		} );
+
+		it( 'shows an older headline in its field and moves it when edited', async () => {
+			api.getCampaign.mockResolvedValue(
+				campaign(
+					{},
+					{
+						design: {
+							...baseConfig().design,
+							headline: 'Any 3 for 55',
+							intro: 'Three picks, one price.',
+						},
+					}
+				)
+			);
+			open( 'design' );
+			fireEvent.click(
+				await screen.findByRole( 'radio', { name: 'Content' } )
+			);
+			const headline = await screen.findByLabelText( 'Headline' );
+			expect( headline.value ).toBe( 'Any 3 for 55' );
+			expect( screen.getByLabelText( 'Short intro' ).value ).toBe(
+				'Three picks, one price.'
+			);
+			fireEvent.change( headline, {
+				target: { value: 'Any 3 for 50' },
+			} );
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Save draft' } )
+			);
+			await waitFor( () =>
+				expect( api.saveCampaign ).toHaveBeenCalled()
+			);
+			const { design } = api.saveCampaign.mock.calls[ 0 ][ 1 ].config;
+			expect( design.headline ).toBe( '' );
+			expect( design.content.headline ).toBe( 'Any 3 for 50' );
+			expect( design.intro ).toBe( 'Three picks, one price.' );
+		} );
+
+		it( 'picks a template from the picture cards', async () => {
+			open( 'design' );
+			const night = await screen.findByRole( 'radio', { name: 'Night' } );
+			fireEvent.click( night );
+			expect( night.checked ).toBe( true );
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Save draft' } )
+			);
+			await waitFor( () =>
+				expect( api.saveCampaign ).toHaveBeenCalled()
+			);
+			expect(
+				api.saveCampaign.mock.calls[ 0 ][ 1 ].config.design.template
+			).toBe( 'night' );
+		} );
+
+		it( 'asks before resetting the style, and one Undo brings it back', async () => {
+			api.getCampaign.mockResolvedValue(
+				campaign(
+					{},
+					{
+						design: {
+							...baseConfig().design,
+							colors: { accent: '#123456' },
+						},
+					}
+				)
+			);
+			open( 'design' );
+			fireEvent.click(
+				await screen.findByRole( 'radio', { name: 'Style' } )
+			);
+			fireEvent.click(
+				await screen.findByRole( 'button', {
+					name: 'Reset style to template defaults',
+				} )
+			);
+			// Nothing changes until the owner confirms.
+			expect(
+				screen.getByRole( 'button', { name: 'Saved' } )
+			).toBeTruthy();
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Reset style' } )
+			);
+			expect(
+				screen.getByRole( 'button', { name: 'Save draft' } )
+			).toBeTruthy();
+			fireEvent.click( screen.getByRole( 'button', { name: 'Undo' } ) );
+			expect(
+				screen.getByRole( 'button', { name: 'Saved' } )
+			).toBeTruthy();
+		} );
+
+		it( 'shows the box type and the step count in the side head', async () => {
+			open( 'discounts' );
+			await screen.findByText( 'Discount tiers' );
+			expect(
+				screen.getByText( 'Buy more, save more · Step 2 of 4' )
+			).toBeTruthy();
+			expect(
+				screen.getByText(
+					'Bigger boxes save more. Choose how many items unlock each discount.'
+				)
+			).toBeTruthy();
+		} );
+
+		it( 'counts what is left to fix after a blocked Next', async () => {
+			api.getCampaign.mockResolvedValue(
+				campaign(
+					{},
+					{ products: { ...baseConfig().products, ids: [] } }
+				)
+			);
+			open( 'products' );
+			await screen.findByText( 'Add products' );
+			expect( screen.queryByText( /to fix on this step/ ) ).toBeNull();
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Next: Discount' } )
+			);
+			expect(
+				await screen.findByText( '1 thing to fix on this step' )
+			).toBeTruthy();
+		} );
+
+		it( 'names what each closed panel holds, and explains the discount type', async () => {
+			open( 'discounts' );
+			await screen.findByText( 'Discount tiers' );
+			expect(
+				screen.getByRole( 'button', {
+					name: /^Box rules: up to \d+ items, at least \d+$/,
+				} )
+			).toBeTruthy();
+			expect(
+				screen.getByRole( 'button', {
+					name: 'Box type: Buy more, save more',
+				} )
+			).toBeTruthy();
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Extras: none on' } )
+			);
+			fireEvent.click( await screen.findByLabelText( 'Gift wrap' ) );
+			expect(
+				screen.getByRole( 'button', { name: 'Extras: gift wrap' } )
+			).toBeTruthy();
+			fireEvent.click(
+				screen.getByRole( 'radio', { name: 'Box price' } )
+			);
+			expect(
+				screen.getByText(
+					'Charge one set price for the whole box, whatever goes in it.'
+				)
+			).toBeTruthy();
+		} );
+
+		it( 'keeps Publish off while something needs fixing, and says so', async () => {
+			api.getCampaign.mockResolvedValue(
+				campaign(
+					{},
+					{ products: { ...baseConfig().products, ids: [] } }
+				)
+			);
+			open( 'publish' );
+			expect(
+				await screen.findByText( 'Fix the things above to publish.' )
+			).toBeTruthy();
+			expect(
+				screen.getByRole( 'button', {
+					name: 'Create page and publish',
+				} ).disabled
+			).toBe( true );
+		} );
+	} );
+	describe( 'settings that a box type does not use stay hidden', () => {
+		const styleTab = async () =>
+			fireEvent.click(
+				await screen.findByRole( 'radio', { name: 'Style' } )
+			);
+		// The Look step opens on its templates; headline, buttons and toggles sit under Content.
+		const contentTab = async () =>
+			fireEvent.click(
+				await screen.findByRole( 'radio', { name: 'Content' } )
+			);
+
+		it( 'shows the discount graph, sorting and the add button for a tiered box', async () => {
+			open( 'design' );
+			await contentTab();
+			expect(
+				await screen.findByLabelText( 'Show discount graph' )
+			).toBeTruthy();
+			expect( screen.getByLabelText( 'Show sort menu' ) ).toBeTruthy();
+			expect( screen.getByLabelText( 'Add button' ) ).toBeTruthy();
+			await styleTab();
+			expect(
+				screen.getByRole( 'button', { name: 'Box summary' } )
+			).toBeTruthy();
+		} );
+
+		it( 'has no discount graph for a box without tiers', async () => {
+			api.getCampaign.mockResolvedValue(
+				campaign( {}, { type: 'bundle' } )
+			);
+			open( 'design' );
+			await contentTab();
+			expect(
+				await screen.findByLabelText( 'Show sort menu' )
+			).toBeTruthy();
+			expect(
+				screen.queryByLabelText( 'Show discount graph' )
+			).toBeNull();
+		} );
+
+		it( 'has no grid or box summary options for a curated set', async () => {
+			api.getCampaign.mockResolvedValue(
+				campaign( {}, curatedConfig() )
+			);
+			open( 'design' );
+			await contentTab();
+			expect(
+				await screen.findByLabelText( 'Show headline' )
+			).toBeTruthy();
+			expect( screen.queryByLabelText( 'Show sort menu' ) ).toBeNull();
+			expect( screen.queryByLabelText( 'Add button' ) ).toBeNull();
+			expect( screen.getByLabelText( 'Cart button' ) ).toBeTruthy();
+			await styleTab();
+			expect(
+				screen.queryByRole( 'button', { name: 'Box summary' } )
+			).toBeNull();
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Product cards' } )
+			);
+			expect( screen.getByLabelText( 'Card shadow' ) ).toBeTruthy();
+			expect( screen.queryByLabelText( 'Products per row' ) ).toBeNull();
+			expect(
+				screen.queryByLabelText( 'Show compare-at price' )
+			).toBeNull();
+			// The card controls still use WordPress's old control sizes.
+			expect( console ).toHaveWarned();
+		} );
+
+		it( 'keeps the add-ons Look step to what the block uses', async () => {
+			api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+			open( 'design' );
+			await contentTab();
+			expect( await screen.findByText( 'Box image' ) ).toBeTruthy();
+			expect( screen.queryByLabelText( 'Show headline' ) ).toBeNull();
+			expect( screen.queryByLabelText( 'Show sticker' ) ).toBeNull();
+			expect( screen.queryByLabelText( 'Cart button' ) ).toBeNull();
+
+			await styleTab();
+			expect(
+				screen.queryByRole( 'button', { name: 'Product cards' } )
+			).toBeNull();
+			expect(
+				screen.queryByRole( 'button', { name: 'Box summary' } )
+			).toBeNull();
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Typography' } )
+			);
+			expect( screen.getByLabelText( 'Body font' ) ).toBeTruthy();
+			expect( screen.queryByLabelText( 'Heading font' ) ).toBeNull();
+
+			fireEvent.click(
+				screen.getByRole( 'radio', { name: 'Template' } )
+			);
+			expect( screen.getByLabelText( 'Spotlight' ) ).toBeTruthy();
+			expect( screen.queryByLabelText( 'Night' ) ).toBeNull();
+		} );
+
+		it( 'has no countdown for add-ons, which show no timer', async () => {
+			api.getCampaign.mockResolvedValue( campaign( {}, fbtConfig() ) );
+			open( 'rules' );
+			expect( await screen.findByText( 'Block settings' ) ).toBeTruthy();
+			expect( screen.queryByLabelText( 'Countdown timer' ) ).toBeNull();
+		} );
 	} );
 } );

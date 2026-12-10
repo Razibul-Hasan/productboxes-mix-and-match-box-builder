@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 import {
 	acceptMessage,
 	configMessage,
 	PREVIEW_HEIGHT,
+	PREVIEW_QUIZ,
+	PREVIEW_QUIZ_RESULT,
 	PREVIEW_READY,
 } from '../../shared/preview-bridge';
-import { previewCampaign } from '../api';
+import { previewCampaign, previewQuiz } from '../api';
+import { errorMessage } from '../hooks';
 
 /** How long the draft must stay still before the preview is updated. */
 export const PREVIEW_DEBOUNCE_MS = 300;
@@ -17,6 +21,11 @@ export const PREVIEW_DEBOUNCE_MS = 300;
  * asks the server for the draft's storefront payload and posts it to the iframe.
  * A request still running when the draft changes again is aborted.
  * Only messages from the iframe's window and origin are read.
+ *
+ * A quiz in the preview asks the editor for its result (`mmbb:preview:quiz`): the editor sends the
+ * draft's config and the answers to the server and sends the products back in
+ * `mmbb:preview:quiz-result`, or an `error` message. The preview page itself has no way to
+ * read an unsaved quiz.
  *
  * @param {Object}  args
  * @param {Object}  args.frameRef Ref to the iframe element.
@@ -39,6 +48,8 @@ export default function usePreviewBridge( {
 	const [ height, setHeight ] = useState( 0 );
 	const sequence = useRef( 0 );
 	const sentDraft = useRef( null );
+	const draftRef = useRef( draft );
+	draftRef.current = draft;
 
 	// A new address loads a new page, which says `ready` again.
 	useEffect( () => {
@@ -61,6 +72,46 @@ export default function usePreviewBridge( {
 				sentDraft.current = null;
 				setReady( true );
 			} else if (
+				data.type === PREVIEW_QUIZ &&
+				Number( data.boxId ) === Number( boxId ) &&
+				Array.isArray( data.answers )
+			) {
+				const reply = ( body ) => {
+					const target = frameRef.current;
+					if ( target && target.contentWindow ) {
+						target.contentWindow.postMessage(
+							{
+								type: PREVIEW_QUIZ_RESULT,
+								boxId: Number( boxId ),
+								requestId: data.requestId,
+								...body,
+							},
+							origin
+						);
+					}
+				};
+				previewQuiz(
+					draftRef.current.config,
+					data.answers.map( String )
+				)
+					.then( ( result ) =>
+						reply( {
+							products: result.products,
+							set_size: result.set_size,
+						} )
+					)
+					.catch( ( error ) =>
+						reply( {
+							error: errorMessage(
+								error,
+								__(
+									'The result could not be loaded.',
+									'productboxes-mix-and-match-box-builder'
+								)
+							),
+						} )
+					);
+			} else if (
 				data.type === PREVIEW_HEIGHT &&
 				Number.isFinite( data.height ) &&
 				data.height > 0
@@ -70,7 +121,7 @@ export default function usePreviewBridge( {
 		};
 		window.addEventListener( 'message', onMessage );
 		return () => window.removeEventListener( 'message', onMessage );
-	}, [ frameRef, origin ] );
+	}, [ frameRef, origin, boxId ] );
 
 	useEffect( () => {
 		// The page already shows the saved box; nothing to send until the draft moves.

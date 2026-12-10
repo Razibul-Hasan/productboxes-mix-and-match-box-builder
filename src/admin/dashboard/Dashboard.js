@@ -1,3 +1,4 @@
+import { editLabel, editText } from '../campaigns/edit-labels';
 import { Button, Notice } from '@wordpress/components';
 import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -109,6 +110,9 @@ export default function Dashboard() {
 			)
 			.then( () => setSaving( false ) );
 	};
+
+	// A store with no boxes yet has nothing to measure: show the way in, not a page of zeros.
+	const noBoxes = !! boxes.data && items.length === 0;
 
 	const showChecklist =
 		setupData &&
@@ -223,20 +227,10 @@ export default function Dashboard() {
 						__next40pxDefaultSize
 						variant="secondary"
 						href={ c.edit_url }
-						label={ sprintf(
-							/* translators: %s: Box name. */
-							__(
-								'Edit %s',
-								'productboxes-mix-and-match-box-builder'
-							),
-							c.title
-						) }
+						label={ editLabel( c ) }
 						showTooltip={ false }
 					>
-						{ __(
-							'Edit',
-							'productboxes-mix-and-match-box-builder'
-						) }
+						{ editText( c ) }
 					</Button>
 				</div>
 			),
@@ -371,231 +365,259 @@ export default function Dashboard() {
 					/>
 				) : null }
 
-				<div
-					className={
-						stats.loading && kpis ? 'is-loading' : undefined
-					}
-					aria-busy={ stats.loading }
-				>
-					<StatGroup
-						label={ __(
-							'Key numbers',
-							'productboxes-mix-and-match-box-builder'
-						) }
-					>
-						<StatCard
-							label={ __(
-								'Box revenue',
+				{ noBoxes && ! showChecklist ? (
+					<section className="mmbb-app-card">
+						<EmptyState
+							title={ __(
+								'Create your first box',
 								'productboxes-mix-and-match-box-builder'
 							) }
-							value={
-								kpis
-									? formatMoney( kpis.revenue.value )
-									: pending
-							}
-							delta={ revenueChange.text }
-							tone={ revenueChange.tone }
-						/>
-						<StatCard
-							label={ __(
-								'Boxes sold',
+							actions={ createButton }
+						>
+							{ __(
+								'Pick the products, set the discount and put it on a page. Your sales show up here once shoppers start buying.',
 								'productboxes-mix-and-match-box-builder'
 							) }
-							value={
-								kpis
-									? formatCount( kpis.boxes.value, locale )
-									: pending
-							}
-							delta={ boxesChange.text }
-							tone={ boxesChange.tone }
-						/>
-						<StatCard
-							label={ __(
-								'Average box value',
-								'productboxes-mix-and-match-box-builder'
-							) }
-							value={
-								kpis
-									? formatMoney( kpis.avg_box_value.value )
-									: pending
-							}
-							note={
-								perBox && perBox.value > 0
-									? sprintf(
-											/* translators: %s: Average number of items in a box. */
-											__(
-												'%s items per box',
-												'productboxes-mix-and-match-box-builder'
-											),
-											new Intl.NumberFormat( locale, {
-												maximumFractionDigits: 1,
-											} ).format( perBox.value )
-									  )
-									: null
-							}
-						/>
-						<StatCard
-							label={ __(
-								'Builder conversion',
-								'productboxes-mix-and-match-box-builder'
-							) }
-							value={
-								kpis
-									? formatPercent(
-											kpis.conversion.value,
-											locale
-									  )
-									: pending
-							}
-							note={
-								kpis
-									? [
-											sprintf(
-												/* translators: %s: Number of builder visits. */
-												_n(
-													'%s visit',
-													'%s visits',
-													visits,
-													'productboxes-mix-and-match-box-builder'
-												),
-												formatCount( visits, locale )
-											),
-											sprintf(
-												/* translators: %s: Number of box orders. */
-												_n(
-													'%s order',
-													'%s orders',
-													orders,
-													'productboxes-mix-and-match-box-builder'
-												),
-												formatCount( orders, locale )
-											),
-									  ].join( ', ' )
-									: null
-							}
-						/>
-					</StatGroup>
-				</div>
-
-				<div className="mmbb-app-split">
-					<section
-						className="mmbb-app-card mmbb-app-split__main"
-						aria-labelledby="mmbb-home-boxes"
-					>
-						<div className="mmbb-app-card__head">
-							<h2 id="mmbb-home-boxes">
-								{ __(
-									'Your boxes',
-									'productboxes-mix-and-match-box-builder'
-								) }
-							</h2>
-							<Button variant="tertiary" href={ urls.campaigns }>
-								{ __(
-									'View all',
-									'productboxes-mix-and-match-box-builder'
-								) }
-							</Button>
-						</div>
-						{ boxes.data && items.length === 0 ? (
-							<EmptyState
-								title={ __(
-									'Create your first box',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								actions={ createButton }
-							>
-								{ __(
-									'Pick the products, set the discount and put it on a page.',
-									'productboxes-mix-and-match-box-builder'
-								) }
-							</EmptyState>
-						) : (
-							<DataTable
-								caption={ __(
-									'Your boxes',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								columns={ columns }
-								rows={ items }
-								emptyMessage={
-									boxes.error
-										? __(
-												'Boxes could not load.',
-												'productboxes-mix-and-match-box-builder'
-										  )
-										: loadingRow
-								}
-							/>
-						) }
+						</EmptyState>
 					</section>
+				) : null }
 
-					<section
-						className="mmbb-app-card mmbb-app-split__side"
-						aria-labelledby="mmbb-home-picked"
-					>
-						<div className="mmbb-app-card__head">
-							<h2 id="mmbb-home-picked">
-								{ __(
-									'Most picked',
+				{ noBoxes ? null : (
+					<>
+						<div
+							className={
+								stats.loading && kpis ? 'is-loading' : undefined
+							}
+							aria-busy={ stats.loading }
+						>
+							<StatGroup
+								label={ __(
+									'Key numbers',
 									'productboxes-mix-and-match-box-builder'
 								) }
-							</h2>
-							<span className="mmbb-app-muted">
-								{ __(
-									'times added',
-									'productboxes-mix-and-match-box-builder'
-								) }
-							</span>
-						</div>
-						<div className="mmbb-app-card__body">
-							{ ! stats.data && ! stats.error ? (
-								<Skeleton lines={ 3 } />
-							) : null }
-							{ stats.data && picks.length === 0 ? (
-								<p className="mmbb-app-muted">
-									{ __(
-										'Products show up here once shoppers start building boxes.',
+							>
+								<StatCard
+									label={ __(
+										'Box revenue',
 										'productboxes-mix-and-match-box-builder'
 									) }
-								</p>
-							) : null }
-							{ picks.length > 0 ? (
-								<ol className="mmbb-app-bars">
-									{ picks.map( ( p, index ) => (
-										<li key={ p.id || p.name + index }>
-											<div className="mmbb-app-bars__row">
-												<span>{ p.name }</span>
-												<span>
-													{ formatCount(
-														p.count,
-														locale
-													) }
-												</span>
-											</div>
-											<div
-												className="mmbb-app-bars__track"
-												aria-hidden="true"
-											>
-												<i
-													style={ {
-														width:
-															( most
-																? Math.round(
-																		( 100 *
-																			p.count ) /
-																			most
-																  )
-																: 0 ) + '%',
-													} }
-												/>
-											</div>
-										</li>
-									) ) }
-								</ol>
-							) : null }
+									value={
+										kpis
+											? formatMoney( kpis.revenue.value )
+											: pending
+									}
+									delta={ revenueChange.text }
+									tone={ revenueChange.tone }
+								/>
+								<StatCard
+									label={ __(
+										'Boxes sold',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={
+										kpis
+											? formatCount(
+													kpis.boxes.value,
+													locale
+											  )
+											: pending
+									}
+									delta={ boxesChange.text }
+									tone={ boxesChange.tone }
+								/>
+								<StatCard
+									label={ __(
+										'Average box value',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={
+										kpis
+											? formatMoney(
+													kpis.avg_box_value.value
+											  )
+											: pending
+									}
+									note={
+										perBox && perBox.value > 0
+											? sprintf(
+													/* translators: %s: Average number of items in a box. */
+													__(
+														'%s items per box',
+														'productboxes-mix-and-match-box-builder'
+													),
+													new Intl.NumberFormat(
+														locale,
+														{
+															maximumFractionDigits: 1,
+														}
+													).format( perBox.value )
+											  )
+											: null
+									}
+								/>
+								<StatCard
+									label={ __(
+										'Builder conversion',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={
+										kpis
+											? formatPercent(
+													kpis.conversion.value,
+													locale
+											  )
+											: pending
+									}
+									note={
+										kpis
+											? [
+													sprintf(
+														/* translators: %s: Number of builder visits. */
+														_n(
+															'%s visit',
+															'%s visits',
+															visits,
+															'productboxes-mix-and-match-box-builder'
+														),
+														formatCount(
+															visits,
+															locale
+														)
+													),
+													sprintf(
+														/* translators: %s: Number of box orders. */
+														_n(
+															'%s order',
+															'%s orders',
+															orders,
+															'productboxes-mix-and-match-box-builder'
+														),
+														formatCount(
+															orders,
+															locale
+														)
+													),
+											  ].join( ', ' )
+											: null
+									}
+								/>
+							</StatGroup>
 						</div>
-					</section>
-				</div>
+
+						<div className="mmbb-app-split">
+							<section
+								className="mmbb-app-card mmbb-app-split__main"
+								aria-labelledby="mmbb-home-boxes"
+							>
+								<div className="mmbb-app-card__head">
+									<h2 id="mmbb-home-boxes">
+										{ __(
+											'Your boxes',
+											'productboxes-mix-and-match-box-builder'
+										) }
+									</h2>
+									<Button
+										variant="tertiary"
+										href={ urls.campaigns }
+									>
+										{ __(
+											'View all',
+											'productboxes-mix-and-match-box-builder'
+										) }
+									</Button>
+								</div>
+								<DataTable
+									caption={ __(
+										'Your boxes',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									columns={ columns }
+									rows={ items }
+									emptyMessage={
+										boxes.error
+											? __(
+													'Boxes could not load.',
+													'productboxes-mix-and-match-box-builder'
+											  )
+											: loadingRow
+									}
+								/>
+							</section>
+
+							<section
+								className="mmbb-app-card mmbb-app-split__side"
+								aria-labelledby="mmbb-home-picked"
+							>
+								<div className="mmbb-app-card__head">
+									<h2 id="mmbb-home-picked">
+										{ __(
+											'Most picked',
+											'productboxes-mix-and-match-box-builder'
+										) }
+									</h2>
+									<span className="mmbb-app-muted">
+										{ __(
+											'times added',
+											'productboxes-mix-and-match-box-builder'
+										) }
+									</span>
+								</div>
+								<div className="mmbb-app-card__body">
+									{ ! stats.data && ! stats.error ? (
+										<Skeleton lines={ 3 } />
+									) : null }
+									{ stats.data && picks.length === 0 ? (
+										<p className="mmbb-app-muted">
+											{ __(
+												'Products show up here once shoppers start building boxes.',
+												'productboxes-mix-and-match-box-builder'
+											) }
+										</p>
+									) : null }
+									{ picks.length > 0 ? (
+										<ol className="mmbb-app-bars">
+											{ picks.map( ( p, index ) => (
+												<li
+													key={
+														p.id || p.name + index
+													}
+												>
+													<div className="mmbb-app-bars__row">
+														<span>{ p.name }</span>
+														<span>
+															{ formatCount(
+																p.count,
+																locale
+															) }
+														</span>
+													</div>
+													<div
+														className="mmbb-app-bars__track"
+														aria-hidden="true"
+													>
+														<i
+															style={ {
+																width:
+																	( most
+																		? Math.round(
+																				( 100 *
+																					p.count ) /
+																					most
+																		  )
+																		: 0 ) +
+																	'%',
+															} }
+														/>
+													</div>
+												</li>
+											) ) }
+										</ol>
+									) : null }
+								</div>
+							</section>
+						</div>
+					</>
+				) }
 			</div>
 
 			{ creating ? (

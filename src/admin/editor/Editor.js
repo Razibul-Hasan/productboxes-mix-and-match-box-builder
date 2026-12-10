@@ -1,5 +1,6 @@
-import { Button, Modal, Notice } from '@wordpress/components';
+import { Button, Modal, Notice, TextControl } from '@wordpress/components';
 import {
+	Fragment,
 	useCallback,
 	useEffect,
 	useMemo,
@@ -7,17 +8,20 @@ import {
 	useRef,
 	useState,
 } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
-import { check, external, redo, undo } from '@wordpress/icons';
+import { __, _n, sprintf } from '@wordpress/i18n';
+import { check, external, Icon, redo, undo } from '@wordpress/icons';
 import { addQueryArgs } from '@wordpress/url';
 import { originOf } from '../../shared/preview-bridge';
 import { getCampaign, publishCampaign, saveCampaign } from '../api';
+import BoxTypeArt from '../campaigns/BoxTypeArt';
 import { Skeleton, useSnackbar } from '../components';
 import { ToggleGroupControl, ToggleGroupControlOption } from '../components/wp';
 import { useAdmin } from '../context';
+import { boxTypeTitle } from '../format';
 import { errorMessage, readStored, useRequest, writeStored } from '../hooks';
 import BasicsStep from './BasicsStep';
 import DesignStep from './DesignStep';
+import { flowFor } from './flow';
 import { useProductCatalog } from './hooks';
 import PreviewStage from './PreviewStage';
 import ProductsStep from './ProductsStep';
@@ -41,47 +45,6 @@ const AUTOSAVE_MS = 30000;
 const STORE_DRAFT_MS = 300;
 const DEVICES = [ 'desktop', 'tablet', 'mobile' ];
 const DEVICE_KEY = 'mmbb:editor:device';
-
-// A product page block has suggestions where the other types have products.
-const stepLabels = ( fbt ) => ( {
-	products: fbt
-		? __( 'Suggestions', 'productboxes-mix-and-match-box-builder' )
-		: __( 'Products', 'productboxes-mix-and-match-box-builder' ),
-	discounts: __( 'Discounts', 'productboxes-mix-and-match-box-builder' ),
-	design: __( 'Design', 'productboxes-mix-and-match-box-builder' ),
-} );
-
-const sideLabels = ( fbt ) => ( {
-	products: fbt
-		? __(
-				'What shoppers are offered',
-				'productboxes-mix-and-match-box-builder'
-		  )
-		: __(
-				'What goes in the box',
-				'productboxes-mix-and-match-box-builder'
-		  ),
-	discounts: __(
-		'Discounts and rules',
-		'productboxes-mix-and-match-box-builder'
-	),
-	design: __( 'Box design', 'productboxes-mix-and-match-box-builder' ),
-} );
-
-const continueLabels = () => ( {
-	products: __(
-		'Continue to discounts',
-		'productboxes-mix-and-match-box-builder'
-	),
-	discounts: __(
-		'Continue to design',
-		'productboxes-mix-and-match-box-builder'
-	),
-	design: __(
-		'Continue to publish',
-		'productboxes-mix-and-match-box-builder'
-	),
-} );
 
 function readQueryStep() {
 	return stepFromQuery(
@@ -188,7 +151,8 @@ function EditorBody( { initial } ) {
 
 	const stateRef = useRef( state );
 	stateRef.current = state;
-	const savingRef = useRef( false );
+	// The save on its way to the server, or null.
+	const savingRef = useRef( null );
 	// What the preview page was rendered with; the iframe needs no update until the draft moves.
 	const loadedDraft = useRef( state.saved );
 
@@ -280,15 +244,23 @@ function EditorBody( { initial } ) {
 	const save = useCallback(
 		( { autosave = false } = {} ) => {
 			if ( savingRef.current ) {
-				return Promise.resolve( null );
+				if ( autosave ) {
+					return Promise.resolve( null );
+				}
+				// A save by hand (or before publishing) waits for the running one, then
+				// sends what has changed since, so no edit is left behind.
+				return savingRef.current
+					.catch( () => null )
+					.then( () =>
+						stateRef.current.dirty ? save( { autosave } ) : null
+					);
 			}
 			const sent = stateRef.current.draft;
 			const payload = payloadFor( sent );
 			payload.title =
 				payload.title.trim() || stateRef.current.saved.title;
-			savingRef.current = true;
 			setSaving( true );
-			return saveCampaign( initial.id, payload, { autosave } )
+			const request = saveCampaign( initial.id, payload, { autosave } )
 				.then( ( campaign ) => {
 					rawDispatch( { type: 'saved', campaign, sent } );
 					setMeta( campaign );
@@ -314,9 +286,11 @@ function EditorBody( { initial } ) {
 					return null;
 				} )
 				.finally( () => {
-					savingRef.current = false;
+					savingRef.current = null;
 					setSaving( false );
 				} );
+			savingRef.current = request;
+			return request;
 		},
 		[ initial.id, snackbar ]
 	);
@@ -362,13 +336,18 @@ function EditorBody( { initial } ) {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ attempted, step ] );
 
-	const isFbt = draft.config.type === 'fbt';
-	const labels = stepLabels( isFbt );
+	const { type } = draft.config;
+	const flow = flowFor( type );
 	const isStep = STEPS.includes( step );
 	const errors =
 		isStep && attempted[ step ] ? validateStep( step, draft ) : {};
 	const problems = validateAll( draft );
 	const index = STEPS.indexOf( step );
+	const fixCount = Object.keys( errors ).length;
+	const nextNav =
+		index >= 0 && index < STEPS.length - 1
+			? flow.steps[ STEPS[ index + 1 ] ].nav
+			: flow.publish.nav;
 
 	const openPublish = () => {
 		setPublishResult( null );
@@ -506,33 +485,84 @@ function EditorBody( { initial } ) {
 				>
 					{ STEPS.map( ( name, i ) => {
 						const current = name === step;
-						const done =
-							! current &&
-							visited.includes( name ) &&
-							! problems[ name ];
+						const seen = visited.includes( name );
+						const trouble =
+							! current && seen && !! problems[ name ];
+						const done = ! current && seen && ! problems[ name ];
+						const label = flow.steps[ name ].nav;
+						let mode = 'todo';
+						let mark = i + 1;
+						if ( current ) {
+							mode = 'current';
+						} else if ( trouble ) {
+							mode = 'problem';
+							mark = '!';
+						} else if ( done ) {
+							mode = 'done';
+							mark = <Icon icon={ check } size={ 16 } />;
+						}
 						return (
-							<Button
-								key={ name }
-								variant={ current ? 'secondary' : 'tertiary' }
-								icon={ done ? check : undefined }
-								aria-current={ current ? 'step' : undefined }
-								onClick={ () => goTo( name ) }
-								__next40pxDefaultSize
-							>
-								{ done
-									? labels[ name ]
-									: sprintf(
-											/* translators: 1: Step number, 2: Step name. */
-											__(
-												'%1$d · %2$s',
-												'productboxes-mix-and-match-box-builder'
-											),
-											i + 1,
-											labels[ name ]
-									  ) }
-							</Button>
+							<Fragment key={ name }>
+								{ i > 0 ? (
+									<span
+										className="mmbb-ed__step-line"
+										aria-hidden="true"
+									/>
+								) : null }
+								<Button
+									className="mmbb-ed__step"
+									data-state={ mode }
+									aria-current={
+										current ? 'step' : undefined
+									}
+									aria-label={
+										trouble
+											? sprintf(
+													/* translators: %s: Step name, such as Products. The step has something to fix. */
+													__(
+														'%s, needs attention',
+														'productboxes-mix-and-match-box-builder'
+													),
+													label
+											  )
+											: undefined
+									}
+									onClick={ () => goTo( name ) }
+								>
+									<span
+										className="mmbb-ed__step-mark"
+										aria-hidden="true"
+									>
+										{ mark }
+									</span>
+									<span className="mmbb-ed__step-label">
+										{ label }
+									</span>
+								</Button>
+							</Fragment>
 						);
 					} ) }
+					<span className="mmbb-ed__step-line" aria-hidden="true" />
+					<Button
+						className="mmbb-ed__step"
+						data-state="publish"
+						aria-label={ sprintf(
+							/* translators: %s: Name of the last step, such as "Publish". */
+							__(
+								'Last step: %s',
+								'productboxes-mix-and-match-box-builder'
+							),
+							flow.publish.nav
+						) }
+						onClick={ openPublish }
+					>
+						<span className="mmbb-ed__step-mark" aria-hidden="true">
+							{ STEPS.length + 1 }
+						</span>
+						<span className="mmbb-ed__step-label">
+							{ flow.publish.nav }
+						</span>
+					</Button>
 				</nav>
 				<div className="mmbb-ed__device">
 					<ToggleGroupControl
@@ -623,11 +653,63 @@ function EditorBody( { initial } ) {
 					/>
 					<aside
 						className="mmbb-ed__side"
-						aria-label={ sideLabels( isFbt )[ step ] }
+						aria-label={ flow.steps[ step ].title }
 					>
 						<div className="mmbb-ed__side-head">
-							<h2>{ sideLabels( isFbt )[ step ] }</h2>
-							{ step === 'products' && ! isFbt ? (
+							<div className="mmbb-ed__type">
+								<span className="mmbb-ed__type-tile">
+									<BoxTypeArt type={ type } />
+								</span>
+								<span className="mmbb-ed__type-text">
+									<TextControl
+										className="mmbb-ed__name"
+										label={ __(
+											'Box name',
+											'productboxes-mix-and-match-box-builder'
+										) }
+										hideLabelFromVision
+										placeholder={ __(
+											'Name this box',
+											'productboxes-mix-and-match-box-builder'
+										) }
+										value={ draft.title }
+										maxLength={ 200 }
+										aria-invalid={
+											errors.title ? true : undefined
+										}
+										onChange={ ( value ) =>
+											dispatch( { type: 'title', value } )
+										}
+										__next40pxDefaultSize
+										__nextHasNoMarginBottom
+									/>
+									<span className="mmbb-ed__type-step">
+										{ sprintf(
+											/* translators: 1: Box type, such as Buy more, save more. 2: Current step number, 3: Number of steps, counting Publish. */
+											__(
+												'%1$s · Step %2$d of %3$d',
+												'productboxes-mix-and-match-box-builder'
+											),
+											boxTypeTitle( type ),
+											index + 1,
+											STEPS.length + 1
+										) }
+									</span>
+								</span>
+							</div>
+							{ errors.title ? (
+								<p className="mmbb-ed__name-error">
+									{ errors.title }
+								</p>
+							) : null }
+							<h2>{ flow.steps[ step ].title }</h2>
+							<p className="mmbb-ed__side-intro">
+								{ flow.steps[ step ].intro }
+							</p>
+							{ step === 'products' &&
+							type !== 'fbt' &&
+							type !== 'quiz' &&
+							draft.config.products.source === 'manual' ? (
 								<p>
 									{ sprintf(
 										/* translators: %d: Number of products picked. */
@@ -649,6 +731,20 @@ function EditorBody( { initial } ) {
 							{ side }
 						</div>
 						<div className="mmbb-ed__side-foot">
+							<p className="mmbb-ed__side-fix" role="status">
+								{ fixCount
+									? sprintf(
+											/* translators: %d: Number of problems on this step. */
+											_n(
+												'%d thing to fix on this step',
+												'%d things to fix on this step',
+												fixCount,
+												'productboxes-mix-and-match-box-builder'
+											),
+											fixCount
+									  )
+									: '' }
+							</p>
 							{ index > 0 ? (
 								<Button
 									variant="secondary"
@@ -668,7 +764,14 @@ function EditorBody( { initial } ) {
 								onClick={ next }
 								__next40pxDefaultSize
 							>
-								{ continueLabels()[ step ] }
+								{ sprintf(
+									/* translators: %s: Name of the next step, such as Discount. */
+									__(
+										'Next: %s',
+										'productboxes-mix-and-match-box-builder'
+									),
+									nextNav
+								) }
 							</Button>
 						</div>
 					</aside>

@@ -1,6 +1,8 @@
-/* Product thumbnails in the editor lists. Everything else uses WordPress components. */
+/* Product thumbnails in the editor lists. Everything else uses WordPress components.
+   The publish dialog renders outside the editor, so its product pickers are named too. */
 .mmbb-root .mmbb-editor__thumb,
-.mmbb-ed .mmbb-editor__thumb {
+.mmbb-ed .mmbb-editor__thumb,
+.mmbb-publish__body .mmbb-editor__thumb {
 	flex: none;
 	display: block;
 	width: 40px;
@@ -11,12 +13,14 @@
 }
 
 .mmbb-root .mmbb-editor__row,
-.mmbb-ed .mmbb-editor__row {
+.mmbb-ed .mmbb-editor__row,
+.mmbb-publish__body .mmbb-editor__row {
 	width: 100%;
 }
 
 .mmbb-root .mmbb-editor__row > svg,
-.mmbb-ed .mmbb-editor__row > svg {
+.mmbb-ed .mmbb-editor__row > svg,
+.mmbb-publish__body .mmbb-editor__row > svg {
 	flex: none;
 	width: 24px;
 	height: 24px;
@@ -26,7 +30,8 @@
 }
 
 .mmbb-root .mmbb-editor__row .components-button.has-icon,
-.mmbb-ed .mmbb-editor__row .components-button.has-icon {
+.mmbb-ed .mmbb-editor__row .components-button.has-icon,
+.mmbb-publish__body .mmbb-editor__row .components-button.has-icon {
 	flex: none;
 	min-width: 32px;
 	width: 32px;
@@ -36,7 +41,8 @@
 }
 
 .mmbb-root .mmbb-editor__grow,
-.mmbb-ed .mmbb-editor__grow {
+.mmbb-ed .mmbb-editor__grow,
+.mmbb-publish__body .mmbb-editor__grow {
 	flex: 1 1 0;
 	min-width: 0;
 }
@@ -44,7 +50,9 @@
 .mmbb-root .mmbb-editor__thumb img,
 .mmbb-root .mmbb-editor__thumb svg,
 .mmbb-ed .mmbb-editor__thumb img,
-.mmbb-ed .mmbb-editor__thumb svg {
+.mmbb-publish__body .mmbb-editor__thumb img,
+.mmbb-ed .mmbb-editor__thumb svg,
+.mmbb-publish__body .mmbb-editor__thumb svg {
 	display: block;
 	width: 100%;
 	height: 100%;
@@ -103,4 +111,162 @@
 .mmbb-box-image__actions {
 	display: flex;
 	gap: 4px;
+}
+
+/* Quiz question builder in the Questions step. */
+.mmbb-ed .mmbb-quiz__questions,
+.mmbb-ed .mmbb-quiz__answers {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mmbb-ed .mmbb-quiz__answers {
+	gap: 8px;
+}
+
+.mmbb-ed .mmbb-quiz__answer {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0;
+	padding: 8px;
+	background: #f6f7f7;
+	border-radius: 2px;
+}
+
+.mmbb-ed .mmbb-quiz__answer .components-button.has-icon {
+	flex: none;
+}
+
+/* What the answer shows on the left, order and remove on the right, on one line. */
+.mmbb-ed .mmbb-quiz__answer-tools {
+	flex-wrap: nowrap;
+}
+
+.mmbb-ed .mmbb-quiz__answer-tools .components-button {
+	flex: none;
+}
+
+.mmbb-ed .mmbb-quiz__image {
+	position: relative;
+	flex: none;
+	align-items: flex-start;
+}
+
+.mmbb-ed .mmbb-quiz__image .mmbb-quiz__image-remove.components-button.has-icon {
+	position: absolute;
+	top: -6px;
+	right: -6px;
+	width: 20px;
+	min-width: 20px;
+	height: 20px;
+	padding: 0;
+	border-radius: 50%;
+	background: #fff;
+	box-shadow: 0 0 0 1px #c3c4c7;
+	color: #1e1e1e;
+}
+
+.mmbb-ed .mmbb-quiz__image .mmbb-quiz__image-remove svg {
+	width: 16px;
+	height: 16px;
+}
+
+.mmbb-ed .mmbb-quiz__image .mmbb-quiz__image-remove.components-button.has-icon:hover {
+	box-shadow: 0 0 0 1px #cc1818;
+	color: #cc1818;
+}
+
+.mmbb-ed .mmbb-quiz__image-button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 48px;
+	height: 48px;
+	padding: 0;
+	overflow: hidden;
+	font-size: 20px;
+	color: #2271b1;
+	cursor: pointer;
+	background: #fff;
+	border: 1px dashed #c3c4c7;
+	border-radius: 4px;
+}
+
+.mmbb-ed .mmbb-quiz__image-button.has-image {
+	border-style: solid;
+}
+
+.mmbb-ed .mmbb-quiz__image-button:hover {
+	border-color: #2271b1;
+}
+
+.mmbb-ed .mmbb-quiz__image-button img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.mmbb-ed .mmbb-quiz__matches {
+	padding: 12px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 2px;
+}
+
+/* Why Publish is not ready yet, at the left of the dialog's buttons. */
+.mmbb-publish__footer .mmbb-publish__hint {
+	margin-right: auto;
+}
+
+/* An answer's price band: a plain group with short, sentence-case labels. */
+.mmbb-ed .mmbb-quiz__price {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.mmbb-ed .mmbb-quiz__price legend {
+	margin-bottom: 8px;
+	padding: 0;
+}
+
+.mmbb-ed .mmbb-quiz__price .components-input-control__label,
+.mmbb-ed .mmbb-quiz__price .components-base-control__label {
+	font-size: 13px;
+	font-weight: 400;
+	text-transform: none;
+}
+
+.mmbb-ed .mmbb-quiz__price > .components-h-stack {
+	margin-bottom: 4px;
+}
+
+/* The summary shrinks and cuts off with an ellipsis rather than pushing the icons to a new line. */
+.mmbb-ed .mmbb-quiz__answer-tools .components-button.mmbb-quiz__toggle {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	display: block;
+}
+
+/* The category list scrolls in its own box, so the price fields below stay close. */
+.mmbb-ed .mmbb-quiz__terms {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-height: 200px;
+	overflow-y: auto;
+	padding: 8px;
+	border: 1px solid #dcdcde;
+	border-radius: 2px;
 }

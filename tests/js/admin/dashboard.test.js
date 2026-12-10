@@ -315,7 +315,7 @@ describe( 'Dashboard', () => {
 		expect( document.querySelector( '.components-notice' ) ).toBeNull();
 	} );
 
-	it( 'shows the empty state and opens Create a box with no boxes yet', async () => {
+	it( 'shows only the checklist, not empty numbers, with no boxes yet', async () => {
 		api.getCampaigns.mockResolvedValue( {
 			items: [],
 			total: 0,
@@ -324,13 +324,55 @@ describe( 'Dashboard', () => {
 		} );
 		api.getSetup.mockResolvedValue( setupAt( [ 'woocommerce' ] ) );
 		render( <App page="dashboard" /> );
-		await screen.findByText( 'Create your first box' );
+		await screen.findByRole( 'button', { name: 'Create a box' } );
+		// The checklist already starts with Create a box; zeros and empty lists are left out.
+		expect( screen.queryByText( 'Create your first box' ) ).toBeNull();
+		expect(
+			screen.queryByRole( 'region', { name: 'Key numbers' } )
+		).toBeNull();
+		expect(
+			screen.queryByRole( 'heading', { name: 'Most picked' } )
+		).toBeNull();
 		const steps = screen.getAllByRole( 'listitem' );
 		fireEvent.click(
 			within( steps[ 0 ] ).getByRole( 'button', { name: 'Create a box' } )
 		);
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Create a box' } )
+		).toBeTruthy();
+	} );
+
+	it( 'shows one Create your first box card when the checklist was hidden', async () => {
+		api.getCampaigns.mockResolvedValue( {
+			items: [],
+			total: 0,
+			pages: 0,
+			counts: { all: 0 },
+		} );
+		api.getSetup.mockResolvedValue(
+			setupAt( [ 'woocommerce' ], { dismissed: true } )
+		);
+		render( <App page="dashboard" /> );
+		expect(
+			await screen.findByText( 'Create your first box' )
+		).toBeTruthy();
+		expect(
+			screen.queryByRole( 'region', { name: 'Key numbers' } )
+		).toBeNull();
+	} );
+
+	it( 'says Continue setup on a draft box', async () => {
+		api.getCampaigns.mockResolvedValue( {
+			items: [ box( 9, 'Spring box', 'draft' ) ],
+			total: 1,
+			pages: 1,
+			counts: { all: 1 },
+		} );
+		render( <App page="dashboard" /> );
+		expect(
+			await screen.findByRole( 'link', {
+				name: 'Continue setting up Spring box',
+			} )
 		).toBeTruthy();
 	} );
 } );

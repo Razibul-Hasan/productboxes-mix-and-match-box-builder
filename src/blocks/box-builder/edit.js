@@ -78,12 +78,22 @@ const templateOptions = () => [
 
 function typeLabel( type ) {
 	const labels = {
-		tiered: __( 'Tiered mix', 'productboxes-mix-and-match-box-builder' ),
-		fixed: __( 'Fixed box', 'productboxes-mix-and-match-box-builder' ),
-		bundle: __( 'Bundle price', 'productboxes-mix-and-match-box-builder' ),
-		curated: __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
+		tiered: __(
+			'Buy more, save more',
+			'productboxes-mix-and-match-box-builder'
+		),
+		fixed: __( 'Build a box', 'productboxes-mix-and-match-box-builder' ),
+		bundle: __( 'X for $Y deal', 'productboxes-mix-and-match-box-builder' ),
+		curated: __(
+			'Product bundle',
+			'productboxes-mix-and-match-box-builder'
+		),
 		fbt: __(
-			'Product page add-ons',
+			'Frequently bought together',
+			'productboxes-mix-and-match-box-builder'
+		),
+		quiz: __(
+			'Product finder quiz',
 			'productboxes-mix-and-match-box-builder'
 		),
 	};

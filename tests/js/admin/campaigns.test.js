@@ -17,6 +17,7 @@ jest.mock( '../../../src/admin/api', () => ( {
 	getCampaigns: jest.fn(),
 	getProducts: jest.fn(),
 	bulkCampaigns: jest.fn(),
+	emptyTrash: jest.fn(),
 	createCampaign: jest.fn(),
 	duplicateCampaign: jest.fn(),
 	getStats: jest.fn(),
@@ -178,9 +179,7 @@ describe( 'Boxes list', () => {
 		const holiday = rowOf( 'Holiday Treat Box' );
 		expect( within( holiday ).getByText( 'Live' ) ).toBeTruthy();
 		expect(
-			within( holiday ).getByText(
-				'Bigger box, bigger discount · up to 12'
-			)
+			within( holiday ).getByText( 'Buy more, save more · up to 12' )
 		).toBeTruthy();
 		expect(
 			within( holiday )
@@ -192,7 +191,7 @@ describe( 'Boxes list', () => {
 		const tee = rowOf( 'Tee Trio' );
 		expect( within( tee ).getByText( 'Paused' ) ).toBeTruthy();
 		expect(
-			within( tee ).getByText( 'Bundle price · 3 for $45.00' )
+			within( tee ).getByText( 'X for $Y deal · 3 for $45.00' )
 		).toBeTruthy();
 		expect(
 			within( tee )
@@ -405,6 +404,191 @@ describe( 'Boxes list', () => {
 	} );
 } );
 
+describe( 'Boxes trash', () => {
+	const DAY = 24 * 60 * 60 * 1000;
+	const trashed = ( id, title ) =>
+		campaign( id, title, 'draft', {
+			post_status: 'trash',
+			trashed: new Date( Date.now() - 2 * DAY ).toISOString(),
+			purge_date: new Date( Date.now() + 28 * DAY - 60000 ).toISOString(),
+		} );
+	const withTrash = ( items, trash = 2 ) =>
+		listOf( items, {
+			trash_days: 30,
+			counts: { ...listOf( [] ).counts, trash },
+		} );
+
+	const openTrash = async () => {
+		api.getCampaigns.mockImplementation( ( query ) =>
+			Promise.resolve(
+				query.status === 'trash'
+					? withTrash( [
+							trashed( 31, 'Old Gift Box' ),
+							trashed( 32, 'Spare Box' ),
+					  ] )
+					: withTrash( rows )
+			)
+		);
+		await loaded();
+		fireEvent.click( screen.getByRole( 'button', { name: /^Trash/ } ) );
+		await screen.findByText( 'Old Gift Box' );
+	};
+
+	it( 'hides the Trash tab while the trash is empty', async () => {
+		await loaded();
+		expect( screen.queryByRole( 'button', { name: /^Trash/ } ) ).toBeNull();
+	} );
+
+	it( 'lists trashed boxes with when they go for good, and no Edit', async () => {
+		await openTrash();
+		expect( lastQuery().status ).toBe( 'trash' );
+		const row = rowOf( 'Old Gift Box' );
+		expect(
+			within( row ).getByText( 'Deleted for good in 28 days' )
+		).toBeTruthy();
+		expect( within( row ).queryByRole( 'button', { name: /^Edit/ } ) ).toBe(
+			null
+		);
+		expect(
+			screen.getByText(
+				'Boxes in the trash are deleted for good after 30 days.'
+			)
+		).toBeTruthy();
+	} );
+
+	it( 'restores a box from its row and from the bulk bar', async () => {
+		await openTrash();
+		api.bulkCampaigns.mockResolvedValue( {
+			action: 'restore',
+			results: [ { id: 31, ok: true, campaign: null } ],
+		} );
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Restore Old Gift Box' } )
+		);
+		await waitFor( () =>
+			expect( api.bulkCampaigns ).toHaveBeenCalledWith( 'restore', [
+				31,
+			] )
+		);
+		await findSnackbar( 'Restored 1 box' );
+
+		fireEvent.click(
+			screen.getByRole( 'checkbox', { name: 'Select Spare Box' } )
+		);
+		fireEvent.click(
+			within(
+				screen.getByRole( 'region', { name: 'Bulk actions' } )
+			).getByRole( 'button', { name: 'Restore' } )
+		);
+		await waitFor( () =>
+			expect( api.bulkCampaigns ).toHaveBeenCalledWith( 'restore', [
+				32,
+			] )
+		);
+	} );
+
+	it( 'confirms Delete permanently before deleting for good', async () => {
+		await openTrash();
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: 'More actions for Old Gift Box',
+			} )
+		);
+		fireEvent.click(
+			await screen.findByRole( 'menuitem', {
+				name: 'Delete permanently',
+			} )
+		);
+		const dialog = await screen.findByRole( 'dialog', {
+			name: 'Delete “Old Gift Box” permanently?',
+		} );
+		expect( api.bulkCampaigns ).not.toHaveBeenCalled();
+		fireEvent.click(
+			within( dialog ).getByRole( 'button', {
+				name: 'Delete permanently',
+			} )
+		);
+		await waitFor( () =>
+			expect( api.bulkCampaigns ).toHaveBeenCalledWith(
+				'delete_forever',
+				[ 31 ]
+			)
+		);
+	} );
+
+	it( 'empties the trash after a confirm', async () => {
+		api.emptyTrash.mockResolvedValue( { deleted: 2 } );
+		await openTrash();
+		fireEvent.click(
+			screen.getByRole( 'button', { name: 'Empty trash' } )
+		);
+		const dialog = await screen.findByRole( 'dialog', {
+			name: 'Empty the trash?',
+		} );
+		expect( api.emptyTrash ).not.toHaveBeenCalled();
+		fireEvent.click(
+			within( dialog ).getByRole( 'button', { name: 'Empty trash' } )
+		);
+		await waitFor( () => expect( api.emptyTrash ).toHaveBeenCalled() );
+		await findSnackbar( 'Deleted 2 boxes permanently' );
+	} );
+
+	it( 'offers Undo after moving a box to the trash', async () => {
+		api.getCampaigns.mockResolvedValue(
+			listOf( rows, { trash_days: 30 } )
+		);
+		api.bulkCampaigns.mockResolvedValue( {
+			action: 'delete',
+			results: [ { id: 12, ok: true, campaign: null } ],
+		} );
+		await loaded();
+		fireEvent.click(
+			screen.getByRole( 'button', {
+				name: 'More actions for Holiday Treat Box',
+			} )
+		);
+		fireEvent.click(
+			await screen.findByRole( 'menuitem', { name: 'Move to trash' } )
+		);
+		const dialog = await screen.findByRole( 'dialog', {
+			name: /to the trash/,
+		} );
+		expect(
+			within( dialog ).getByText(
+				'You can restore it from the Trash for 30 days.'
+			)
+		).toBeTruthy();
+		fireEvent.click(
+			within( dialog ).getByRole( 'button', { name: 'Move to trash' } )
+		);
+		await findSnackbar( 'Moved 1 box to the trash' );
+		// The snackbar itself is role=button, which hides its action from role queries.
+		fireEvent.click(
+			screen.getByText( 'Undo', {
+				selector: '.components-snackbar__action',
+			} )
+		);
+		await waitFor( () =>
+			expect( api.bulkCampaigns ).toHaveBeenCalledWith( 'restore', [
+				12,
+			] )
+		);
+	} );
+
+	it( 'keeps the list, not the first-run screen, when every box is trashed', async () => {
+		api.getCampaigns.mockResolvedValue(
+			listOf( [], {
+				total: 0,
+				pages: 0,
+				counts: { all: 0, live: 0, draft: 0, ended: 0, trash: 3 },
+			} )
+		);
+		render( <App page="campaigns" /> );
+		await screen.findByRole( 'button', { name: /^Trash/ } );
+		expect( screen.queryByText( 'Create your first box' ) ).toBeNull();
+	} );
+} );
+
 describe( 'Create a box', () => {
 	it( 'creates a draft of the chosen type and opens the editor at products', async () => {
 		api.createCampaign.mockResolvedValue(
@@ -420,11 +604,13 @@ describe( 'Create a box', () => {
 		fireEvent.change( name, { target: { value: 'Snacks' } } );
 
 		const tiered = within( dialog ).getByRole( 'radio', {
-			name: /Bigger box, bigger discount/,
+			name: /Buy more, save more/,
 		} );
 		expect( tiered.checked ).toBe( true );
 		fireEvent.click(
-			within( dialog ).getByRole( 'radio', { name: /Set price bundle/ } )
+			within( dialog ).getByRole( 'radio', {
+				name: /X for \$Y deal/,
+			} )
 		);
 		expect( tiered.checked ).toBe( false );
 
@@ -457,12 +643,12 @@ describe( 'Create a box', () => {
 			name: 'Create a box',
 		} );
 		const option = within( dialog ).getByRole( 'radio', {
-			name: /Product page add-ons/,
+			name: /Frequently bought together/,
 		} );
 		expect( option.checked ).toBe( false );
 		expect(
 			within( dialog ).getByText(
-				'Shoppers tick extra items under Add to cart on a product page. More items, bigger discount.'
+				'Extra items shoppers tick under Add to cart on a product page.'
 			)
 		).toBeTruthy();
 		fireEvent.click( option );
@@ -481,6 +667,42 @@ describe( 'Create a box', () => {
 			'blank',
 			'Add-ons',
 			'fbt'
+		);
+	} );
+
+	it( 'offers a product quiz and creates one as a blank quiz box', async () => {
+		api.createCampaign.mockResolvedValue(
+			campaign( 33, 'Routine', 'draft' )
+		);
+		await loaded();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Create box' } ) );
+		const dialog = await screen.findByRole( 'dialog', {
+			name: 'Create a box',
+		} );
+		const option = within( dialog ).getByRole( 'radio', {
+			name: /Product finder quiz/,
+		} );
+		expect( option.checked ).toBe( false );
+		expect(
+			within( dialog ).getByText(
+				'A few questions, then a set picked for each shopper.'
+			)
+		).toBeTruthy();
+		fireEvent.click( option );
+		fireEvent.change( within( dialog ).getByLabelText( 'Box name' ), {
+			target: { value: 'Routine' },
+		} );
+		await act( async () => {
+			fireEvent.click(
+				within( dialog ).getByRole( 'button', {
+					name: 'Create and pick products',
+				} )
+			);
+		} );
+		expect( api.createCampaign ).toHaveBeenCalledWith(
+			'blank',
+			'Routine',
+			'quiz'
 		);
 	} );
 

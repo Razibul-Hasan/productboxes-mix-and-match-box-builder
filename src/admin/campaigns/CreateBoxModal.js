@@ -4,6 +4,7 @@ import { __ } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
 import { createCampaign } from '../api';
 import { boxTypeTitle } from '../format';
+import BoxTypeArt from './BoxTypeArt';
 import { errorMessage } from '../hooks';
 import { navigate } from '../navigate';
 
@@ -18,11 +19,11 @@ function boxTypes() {
 			id: 'tiered',
 			title: boxTypeTitle( 'tiered' ),
 			description: __(
-				'Shoppers add up to a limit. More items unlock more off.',
+				'Shoppers fill one box. The more they add, the more they save.',
 				'productboxes-mix-and-match-box-builder'
 			),
 			example: __(
-				'4 = 10%, 6 = 15%',
+				'4 items 10% off, 6 items 15%',
 				'productboxes-mix-and-match-box-builder'
 			),
 		},
@@ -30,20 +31,23 @@ function boxTypes() {
 			id: 'fixed',
 			title: boxTypeTitle( 'fixed' ),
 			description: __(
-				'Shoppers choose a size, then fill every slot.',
+				'Shoppers pick a box size, like a 6-pack, then fill every slot.',
 				'productboxes-mix-and-match-box-builder'
 			),
-			example: __( '6-pack', 'productboxes-mix-and-match-box-builder' ),
+			example: __(
+				'Box of 4, 6 or 12',
+				'productboxes-mix-and-match-box-builder'
+			),
 		},
 		{
 			id: 'bundle',
 			title: boxTypeTitle( 'bundle' ),
 			description: __(
-				'A fixed number of items for one price.',
+				'Shoppers pick a set number of items for one fixed price.',
 				'productboxes-mix-and-match-box-builder'
 			),
 			example: __(
-				'3 for one price',
+				'Any 3 for one price',
 				'productboxes-mix-and-match-box-builder'
 			),
 		},
@@ -51,7 +55,7 @@ function boxTypes() {
 			id: 'curated',
 			title: boxTypeTitle( 'curated' ),
 			description: __(
-				'A set you choose. Shoppers can switch items off; the full set saves the most.',
+				'A ready-made set you choose. Taking the whole set saves most.',
 				'productboxes-mix-and-match-box-builder'
 			),
 			example: __(
@@ -63,11 +67,23 @@ function boxTypes() {
 			id: 'fbt',
 			title: boxTypeTitle( 'fbt' ),
 			description: __(
-				'Shoppers tick extra items under Add to cart on a product page. More items, bigger discount.',
+				'Extra items shoppers tick under Add to cart on a product page.',
 				'productboxes-mix-and-match-box-builder'
 			),
 			example: __(
-				'3 items = 10% off',
+				'Add 2 more, save 10%',
+				'productboxes-mix-and-match-box-builder'
+			),
+		},
+		{
+			id: 'quiz',
+			title: boxTypeTitle( 'quiz' ),
+			description: __(
+				'A few questions, then a set picked for each shopper.',
+				'productboxes-mix-and-match-box-builder'
+			),
+			example: __(
+				'3 questions, 1 set',
 				'productboxes-mix-and-match-box-builder'
 			),
 		},
@@ -122,8 +138,8 @@ export default function CreateBoxModal( { onClose } ) {
 				'productboxes-mix-and-match-box-builder'
 			) }
 			onRequestClose={ busy ? () => {} : onClose }
-			className="mmbb-app-modal"
-			size="medium"
+			className="mmbb-app-modal mmbb-type-modal"
+			size="large"
 			focusOnMount="firstContentElement"
 		>
 			<form className="mmbb-app-modal__form" onSubmit={ create }>
@@ -141,7 +157,7 @@ export default function CreateBoxModal( { onClose } ) {
 							'productboxes-mix-and-match-box-builder'
 						) }
 						help={ __(
-							'Only you see this. You can write the shopper headline later.',
+							'Shoppers see it as the headline until you write one in Look.',
 							'productboxes-mix-and-match-box-builder'
 						) }
 						placeholder={ __(
@@ -152,54 +168,58 @@ export default function CreateBoxModal( { onClose } ) {
 						maxLength={ 200 }
 						onChange={ setName }
 					/>
-					<fieldset className="mmbb-app-choices">
+					<fieldset className="mmbb-type-cards">
 						<legend className="mmbb-app-label">
 							{ __(
 								'How does the discount work?',
 								'productboxes-mix-and-match-box-builder'
 							) }
 						</legend>
-						{ boxTypes().map( ( option ) => (
-							<label
-								key={ option.id }
-								htmlFor={ `${ formId }-${ option.id }` }
-								className={
-									'mmbb-app-choice' +
-									( type === option.id ? ' is-selected' : '' )
-								}
-							>
-								<input
-									id={ `${ formId }-${ option.id }` }
-									type="radio"
-									name={ formId }
-									value={ option.id }
-									checked={ type === option.id }
-									onChange={ () => setType( option.id ) }
-								/>
-								<span className="mmbb-app-choice__text">
-									<b>{ option.title }</b>
-									<span className="mmbb-app-choice__desc">
-										{ option.description }
+						<div className="mmbb-type-cards__grid">
+							{ boxTypes().map( ( option ) => (
+								<label
+									key={ option.id }
+									htmlFor={ `${ formId }-${ option.id }` }
+									className={
+										'mmbb-type-card' +
+										( type === option.id
+											? ' is-selected'
+											: '' )
+									}
+								>
+									<input
+										id={ `${ formId }-${ option.id }` }
+										className="mmbb-type-card__input"
+										type="radio"
+										name={ formId }
+										value={ option.id }
+										checked={ type === option.id }
+										onChange={ () => setType( option.id ) }
+									/>
+									<span className="mmbb-type-card__art">
+										<BoxTypeArt type={ option.id } />
 									</span>
-								</span>
-								<span className="mmbb-app-choice__example">
-									{ option.example }
-								</span>
-							</label>
-						) ) }
+									<span className="mmbb-type-card__text">
+										<b>{ option.title }</b>
+										<span className="mmbb-type-card__desc">
+											{ option.description }
+										</span>
+										<span className="mmbb-type-card__example">
+											{ option.example }
+										</span>
+									</span>
+								</label>
+							) ) }
+						</div>
 					</fieldset>
-					<Notice
-						status="info"
-						isDismissible={ false }
-						className="mmbb-app-modal__notice"
-					>
+				</div>
+				<div className="mmbb-app-modal__foot">
+					<p className="mmbb-type-cards__note">
 						{ __(
 							'Next you pick products, set the discount and choose a look. Nothing goes live until you publish.',
 							'productboxes-mix-and-match-box-builder'
 						) }
-					</Notice>
-				</div>
-				<div className="mmbb-app-modal__foot">
+					</p>
 					<Button
 						__next40pxDefaultSize
 						variant="tertiary"

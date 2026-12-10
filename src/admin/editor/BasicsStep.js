@@ -127,10 +127,17 @@ export default function BasicsStep( { draft, errors, dispatch, section } ) {
 
 			{ showSchedule ? (
 				<PanelBody
-					title={ __(
-						'Schedule',
-						'productboxes-mix-and-match-box-builder'
-					) }
+					title={
+						runs === 'between'
+							? __(
+									'Schedule: between dates',
+									'productboxes-mix-and-match-box-builder'
+							  )
+							: __(
+									'Schedule: always on',
+									'productboxes-mix-and-match-box-builder'
+							  )
+					}
 					{ ...schedulePanel }
 				>
 					<VStack spacing={ 4 }>
@@ -179,46 +186,53 @@ export default function BasicsStep( { draft, errors, dispatch, section } ) {
 									error: errors[ 'schedule.end' ],
 							  } )
 							: null }
-						<ToggleControl
-							__nextHasNoMarginBottom
-							label={ __(
-								'Countdown timer',
-								'productboxes-mix-and-match-box-builder'
-							) }
-							help={
-								runs === 'between'
-									? __(
-											'Shows above the builder in the last 7 days, counting to the end date above.',
-											'productboxes-mix-and-match-box-builder'
-									  )
-									: __(
-											'Shows above the builder and counts to the time you pick. It hides once that time passes.',
-											'productboxes-mix-and-match-box-builder'
-									  )
-							}
-							checked={ schedule.countdown_days > 0 }
-							onChange={ ( on ) =>
-								set(
-									'schedule.countdown_days',
-									on ? DEFAULT_COUNTDOWN_DAYS : 0
-								)
-							}
-						/>
-						{ runs === 'always' && schedule.countdown_days > 0
-							? dateField( {
-									label: __(
-										'Count down to',
+						{ draft.config.type !== 'fbt' ? (
+							<>
+								<ToggleControl
+									__nextHasNoMarginBottom
+									label={ __(
+										'Countdown timer',
 										'productboxes-mix-and-match-box-builder'
-									),
-									value: schedule.countdown_end,
-									path: 'schedule.countdown_end',
-									error: errors[ 'schedule.countdown_end' ],
-									help: __(
-										'The campaign stays on after this. Only the timer stops.',
-										'productboxes-mix-and-match-box-builder'
-									),
-							  } )
-							: null }
+									) }
+									help={
+										runs === 'between'
+											? __(
+													'Shows above the builder in the last 7 days, counting to the end date above.',
+													'productboxes-mix-and-match-box-builder'
+											  )
+											: __(
+													'Shows above the builder and counts to the time you pick. It hides once that time passes.',
+													'productboxes-mix-and-match-box-builder'
+											  )
+									}
+									checked={ schedule.countdown_days > 0 }
+									onChange={ ( on ) =>
+										set(
+											'schedule.countdown_days',
+											on ? DEFAULT_COUNTDOWN_DAYS : 0
+										)
+									}
+								/>
+								{ runs === 'always' &&
+								schedule.countdown_days > 0
+									? dateField( {
+											label: __(
+												'Count down to',
+												'productboxes-mix-and-match-box-builder'
+											),
+											value: schedule.countdown_end,
+											path: 'schedule.countdown_end',
+											error: errors[
+												'schedule.countdown_end'
+											],
+											help: __(
+												'The box stays on after this. Only the timer stops.',
+												'productboxes-mix-and-match-box-builder'
+											),
+									  } )
+									: null }
+							</>
+						) : null }
 					</VStack>
 				</PanelBody>
 			) : null }

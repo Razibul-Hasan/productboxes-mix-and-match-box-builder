@@ -17,6 +17,7 @@ import Media from '../../components/Media';
 import { getProducts, getTerms } from '../api';
 import { useDebouncedValue, useRequest, errorMessage } from '../hooks';
 import ProductIdPicker from './ProductIdPicker';
+import QuizBuilder from './QuizBuilder';
 import { curatedOf, fbtOf, moveItem, toNumber } from './state';
 import {
 	HStack,
@@ -782,6 +783,15 @@ function FbtSuggestions( { draft, errors, dispatch } ) {
 
 export default function ProductsStep( { draft, errors, dispatch, catalog } ) {
 	const { products } = draft.config;
+	if ( draft.config.type === 'quiz' ) {
+		return (
+			<QuizBuilder
+				draft={ draft }
+				errors={ errors }
+				dispatch={ dispatch }
+			/>
+		);
+	}
 	if ( draft.config.type === 'fbt' ) {
 		return (
 			<FbtSuggestions
@@ -821,6 +831,17 @@ export default function ProductsStep( { draft, errors, dispatch, catalog } ) {
 						'Choose products by',
 						'productboxes-mix-and-match-box-builder'
 					) }
+					help={
+						source === 'manual'
+							? __(
+									'You choose each product and its order.',
+									'productboxes-mix-and-match-box-builder'
+							  )
+							: __(
+									'Every product in what you choose shows up, including new ones.',
+									'productboxes-mix-and-match-box-builder'
+							  )
+					}
 					isBlock
 					value={ source }
 					onChange={ pickSource }
@@ -830,7 +851,7 @@ export default function ProductsStep( { draft, errors, dispatch, catalog } ) {
 					<ToggleGroupControlOption
 						value="manual"
 						label={ __(
-							'Pick',
+							'Hand-pick',
 							'productboxes-mix-and-match-box-builder'
 						) }
 					/>
@@ -887,14 +908,6 @@ export default function ProductsStep( { draft, errors, dispatch, catalog } ) {
 					dispatch={ dispatch }
 					source={ source }
 				/>
-			) : null }
-			{ ! isCurated && source !== 'manual' ? (
-				<Notice status="info" isDismissible={ false }>
-					{ __(
-						'Products follow your store. New products added to these terms appear in the box on their own.',
-						'productboxes-mix-and-match-box-builder'
-					) }
-				</Notice>
 			) : null }
 			{ source === 'manual' && products.ids.length ? (
 				<div>

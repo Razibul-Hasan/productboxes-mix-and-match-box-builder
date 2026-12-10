@@ -384,6 +384,10 @@ body.folded .mmbb-app__snackbars {
 
 /* ---------- DataTable ---------- */
 .mmbb-app-table-wrap {
+
+	/* Positioned, so screen-reader-only labels in far columns stay inside the scroll area
+	   instead of stretching the whole page sideways on a phone. */
+	position: relative;
 	overflow-x: auto;
 }
 

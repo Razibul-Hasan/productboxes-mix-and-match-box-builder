@@ -3,15 +3,22 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 
 /**
  * Confirm moving boxes to the trash. Their orders and analytics stay; the box
- * stops showing on the store.
+ * stops showing on the store, and can be restored from the Trash tab.
  *
  * @param {Object}   props
  * @param {Object[]} props.boxes     Boxes about to be trashed.
+ * @param {number}   props.trashDays Days WordPress keeps the trash; 0 when the site deletes at once.
  * @param {boolean}  props.busy      The request is running.
  * @param {Function} props.onCancel  Close without doing anything.
  * @param {Function} props.onConfirm Move them to the trash.
  */
-export default function TrashDialog( { boxes, busy, onCancel, onConfirm } ) {
+export default function TrashDialog( {
+	boxes,
+	trashDays = 30,
+	busy,
+	onCancel,
+	onConfirm,
+} ) {
 	const title =
 		boxes.length === 1
 			? sprintf(
@@ -32,6 +39,22 @@ export default function TrashDialog( { boxes, busy, onCancel, onConfirm } ) {
 					),
 					boxes.length
 			  );
+	const keep =
+		trashDays > 0
+			? sprintf(
+					/* translators: %d: Number of days. */
+					_n(
+						'You can restore it from the Trash for %d day.',
+						'You can restore it from the Trash for %d days.',
+						trashDays,
+						'productboxes-mix-and-match-box-builder'
+					),
+					trashDays
+			  )
+			: __(
+					'This site deletes trashed items right away, so this cannot be undone.',
+					'productboxes-mix-and-match-box-builder'
+			  );
 	return (
 		<Modal
 			title={ title }
@@ -46,6 +69,7 @@ export default function TrashDialog( { boxes, busy, onCancel, onConfirm } ) {
 						'productboxes-mix-and-match-box-builder'
 					) }
 				</p>
+				<p>{ keep }</p>
 			</div>
 			<div className="mmbb-app-modal__foot">
 				<Button

@@ -121,7 +121,51 @@ export function fbtPageCount( config ) {
 	return ( ( config.fbt && config.fbt.anchors ) || [] ).length;
 }
 
-// "Product page add-ons · 5 / 10 / 15% off", or the name alone when the tiers are not all percentages.
+/**
+ * "3 questions · 10% off the set" for a quiz. Without a money formatter an amount shows as "Amount off the set".
+ *
+ * @param {Object}   config      Campaign config.
+ * @param {Function} formatMoney Formats minor units, optional.
+ * @param {number}   decimals    Store currency decimals.
+ * @return {string} Questions and discount.
+ */
+function quizLine( config, formatMoney, decimals ) {
+	const quiz = config.quiz || {};
+	const count = ( quiz.questions || [] ).length;
+	const value = Number( quiz.value ) || 0;
+	const questions = sprintf(
+		/* translators: %d: Number of questions in the quiz. */
+		_n(
+			'%d question',
+			'%d questions',
+			count,
+			'productboxes-mix-and-match-box-builder'
+		),
+		count
+	);
+	let saving;
+	if ( quiz.discount_type !== 'fixed_amount' ) {
+		saving = sprintf(
+			/* translators: %s: Discount percentage. */
+			__( '%s%% off the set', 'productboxes-mix-and-match-box-builder' ),
+			String( value )
+		);
+	} else if ( formatMoney ) {
+		saving = sprintf(
+			/* translators: %s: Amount taken off the set, with currency. */
+			__( '%s off the set', 'productboxes-mix-and-match-box-builder' ),
+			formatMoney( toMinor( value, decimals ) )
+		);
+	} else {
+		saving = __(
+			'Amount off the set',
+			'productboxes-mix-and-match-box-builder'
+		);
+	}
+	return questions + ' · ' + saving;
+}
+
+// "Frequently bought together · 5 / 10 / 15% off", or the name alone when the tiers are not all percentages.
 function fbtSummary( config ) {
 	const tiers = tierSummary( config );
 	const title = boxTypeTitle( 'fbt' );
@@ -129,7 +173,7 @@ function fbtSummary( config ) {
 }
 
 /**
- * "Tiered mix · up to 12", "Fixed box · 4 / 6", "Bundle price · any 3 for $18".
+ * "Buy more, save more · up to 12", "Build a box · 4 / 6", "X for $Y deal · any 3 for $18".
  *
  * @param {Object}   config      Campaign config.
  * @param {Function} formatMoney Formats minor units.
@@ -140,19 +184,23 @@ export function typeSummary( config, formatMoney, decimals ) {
 	if ( config.type === 'fbt' ) {
 		return fbtSummary( config );
 	}
+	if ( config.type === 'quiz' ) {
+		return (
+			boxTypeTitle( 'quiz' ) +
+			' · ' +
+			quizLine( config, formatMoney, decimals )
+		);
+	}
 	if ( config.type === 'curated' ) {
 		return (
-			__( 'Curated set', 'productboxes-mix-and-match-box-builder' ) +
+			__( 'Product bundle', 'productboxes-mix-and-match-box-builder' ) +
 			' · ' +
 			curatedSaving( config, formatMoney, decimals )
 		);
 	}
 	if ( config.type === 'fixed' ) {
 		const sizes = ( config.sizes || [] ).map( ( size ) => size.qty );
-		const label = __(
-			'Fixed box',
-			'productboxes-mix-and-match-box-builder'
-		);
+		const label = boxTypeTitle( 'fixed' );
 		return sizes.length ? label + ' \u00b7 ' + sizes.join( ' / ' ) : label;
 	}
 	if ( config.type === 'bundle' ) {
@@ -160,7 +208,7 @@ export function typeSummary( config, formatMoney, decimals ) {
 		return sprintf(
 			/* translators: 1: Number of items in the bundle, 2: Bundle price. */
 			__(
-				'Bundle price \u00b7 any %1$d for %2$s',
+				'X for $Y deal \u00b7 any %1$d for %2$s',
 				'productboxes-mix-and-match-box-builder'
 			),
 			bundle.qty || 0,
@@ -170,7 +218,7 @@ export function typeSummary( config, formatMoney, decimals ) {
 	return sprintf(
 		/* translators: %d: Largest number of items in the box. */
 		__(
-			'Tiered mix \u00b7 up to %d',
+			'Buy more, save more \u00b7 up to %d',
 			'productboxes-mix-and-match-box-builder'
 		),
 		( config.box && config.box.capacity ) || 0
@@ -194,14 +242,12 @@ export function tierSummary( config ) {
 }
 
 export function typeLabel( type ) {
-	const labels = {
-		tiered: __( 'Tiered mix', 'productboxes-mix-and-match-box-builder' ),
-		fixed: __( 'Fixed box', 'productboxes-mix-and-match-box-builder' ),
-		bundle: __( 'Bundle price', 'productboxes-mix-and-match-box-builder' ),
-		curated: __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
-		fbt: boxTypeTitle( 'fbt' ),
-	};
-	return labels[ type ] || type;
+	// One name per type across the plugin: the one the Create a box modal uses.
+	return [ 'tiered', 'fixed', 'bundle', 'curated', 'fbt', 'quiz' ].includes(
+		type
+	)
+		? boxTypeTitle( type )
+		: type;
 }
 
 export function scheduleLabel( campaign, options ) {
@@ -310,26 +356,27 @@ export function placementInfo( placement ) {
 /**
  * The name of each way a discount can work, as the Create a box modal says it.
  *
- * @param {string} type tiered, fixed, bundle, curated or fbt.
+ * @param {string} type tiered, fixed, bundle, curated, fbt or quiz.
  * @return {string} Name.
  */
 export function boxTypeTitle( type ) {
 	const titles = {
 		tiered: __(
-			'Bigger box, bigger discount',
+			'Buy more, save more',
 			'productboxes-mix-and-match-box-builder'
 		),
-		fixed: __(
-			'Pick a box size',
+		fixed: __( 'Build a box', 'productboxes-mix-and-match-box-builder' ),
+		bundle: __( 'X for $Y deal', 'productboxes-mix-and-match-box-builder' ),
+		curated: __(
+			'Product bundle',
 			'productboxes-mix-and-match-box-builder'
 		),
-		bundle: __(
-			'Set price bundle',
-			'productboxes-mix-and-match-box-builder'
-		),
-		curated: __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
 		fbt: __(
-			'Product page add-ons',
+			'Frequently bought together',
+			'productboxes-mix-and-match-box-builder'
+		),
+		quiz: __(
+			'Product finder quiz',
 			'productboxes-mix-and-match-box-builder'
 		),
 	};
@@ -337,8 +384,8 @@ export function boxTypeTitle( type ) {
 }
 
 /**
- * Line under a box's name in the Boxes list: "Bigger box, bigger discount · up to 12",
- * "Pick a box size · 4 / 6", "Bundle price · 3 for $45.00".
+ * Line under a box's name in the Boxes list: "Buy more, save more · up to 12",
+ * "Build a box · 4 / 6", "X for $Y deal · 3 for $45.00".
  *
  * @param {Object}   config      Box config.
  * @param {Function} formatMoney Formats minor units.
@@ -348,6 +395,9 @@ export function boxTypeTitle( type ) {
 export function boxSummary( config, formatMoney, decimals ) {
 	if ( config.type === 'fbt' ) {
 		return fbtSummary( config );
+	}
+	if ( config.type === 'quiz' ) {
+		return typeSummary( config, formatMoney, decimals );
 	}
 	if ( config.type === 'curated' ) {
 		return (
@@ -367,7 +417,7 @@ export function boxSummary( config, formatMoney, decimals ) {
 			return sprintf(
 				/* translators: %d: Number of items in the bundle. */
 				__(
-					'Bundle price \u00b7 %d items',
+					'X for $Y deal \u00b7 %d items',
 					'productboxes-mix-and-match-box-builder'
 				),
 				bundle.qty || 0
@@ -376,7 +426,7 @@ export function boxSummary( config, formatMoney, decimals ) {
 		return sprintf(
 			/* translators: 1: Number of items in the bundle, 2: Bundle price. */
 			__(
-				'Bundle price \u00b7 %1$d for %2$s',
+				'X for $Y deal \u00b7 %1$d for %2$s',
 				'productboxes-mix-and-match-box-builder'
 			),
 			bundle.qty || 0,
@@ -386,7 +436,7 @@ export function boxSummary( config, formatMoney, decimals ) {
 	return sprintf(
 		/* translators: %d: Largest number of items in the box. */
 		__(
-			'Bigger box, bigger discount \u00b7 up to %d',
+			'Buy more, save more \u00b7 up to %d',
 			'productboxes-mix-and-match-box-builder'
 		),
 		( config.box && config.box.capacity ) || 0
@@ -395,12 +445,17 @@ export function boxSummary( config, formatMoney, decimals ) {
 
 /**
  * Line under a box's name on Home: "Up to 12 items · 10 / 15 / 25% off",
- * "Sizes 4 / 6", "3 items for one price".
+ * "Sizes 4 / 6", "3 items for one price", "3 questions · 10% off the set".
  *
- * @param {Object} config Box config.
+ * @param {Object}   config      Box config.
+ * @param {Function} formatMoney Formats minor units; only a quiz with an amount off uses it.
+ * @param {number}   decimals    Store currency decimals.
  * @return {string} Detail line.
  */
-export function boxDetails( config ) {
+export function boxDetails( config, formatMoney, decimals ) {
+	if ( config.type === 'quiz' ) {
+		return quizLine( config, formatMoney, decimals );
+	}
 	if ( config.type === 'fbt' ) {
 		const pages = fbtPageCount( config );
 		const line = sprintf(
