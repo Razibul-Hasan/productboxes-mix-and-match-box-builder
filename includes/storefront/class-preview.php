@@ -45,6 +45,14 @@ final class Preview {
 	 */
 	private static $printed = false;
 
+	/**
+	 * Whether the preview template draws the store's header and footer around the box.
+	 * Off for a bare preview, which a page builder frames itself.
+	 *
+	 * @var bool
+	 */
+	private static $framed = false;
+
 	/** Register hooks. */
 	public function register() {
 		// Before _wp_admin_bar_init (priority 0), so the admin bar and its page offset never load.
@@ -131,6 +139,7 @@ final class Preview {
 	public static function reset() {
 		self::$box_id  = 0;
 		self::$printed = false;
+		self::$framed  = false;
 	}
 
 	/** On `template_redirect`: start preview mode when the request is a verified preview. */
@@ -150,6 +159,7 @@ final class Preview {
 	public static function start( $box_id ) {
 		self::$box_id  = (int) $box_id;
 		self::$printed = false;
+		self::$framed  = false;
 
 		show_admin_bar( false );
 		nocache_headers();
@@ -173,7 +183,8 @@ final class Preview {
 			add_filter( 'the_content', array( self::class, 'prepend' ), 20 );
 			add_action( 'wp_footer', array( self::class, 'print_fallback' ), 5 );
 		} else {
-			// The blog, an archive or the home page: show the box alone, not a list of posts.
+			// The blog, an archive or the home page: show the box on a page of the store, not a list of posts.
+			self::$framed = true;
 			add_filter( 'template_include', array( self::class, 'template' ), 99 );
 		}
 	}
@@ -186,6 +197,16 @@ final class Preview {
 	 */
 	public static function template( $template ) {
 		return self::$box_id > 0 ? MMBB_PATH . 'includes/storefront/preview-template.php' : $template;
+	}
+
+	/**
+	 * Whether the preview template shows the store's header and footer: true when the box is
+	 * on no page yet, so the merchant still sees it as shoppers will. False for a bare preview.
+	 *
+	 * @return bool
+	 */
+	public static function framed() {
+		return self::$box_id > 0 && self::$framed;
 	}
 
 	/** The preview template prints the box itself, so the fallbacks stay quiet. */

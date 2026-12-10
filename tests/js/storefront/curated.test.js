@@ -447,12 +447,14 @@ describe( 'curated view', () => {
 		expect( select.value ).toBe( '34' );
 	} );
 
-	it( 'turns the add to cart button off in the editor preview', () => {
+	it( 'shows the add to cart button in the box colours in the editor preview, and adds nothing', () => {
 		render( <Builder payload={ payload() } preview /> );
-		expect(
-			screen.getByRole( 'button', { name: 'Add the set to cart' } )
-				.disabled
-		).toBe( true );
+		const button = screen.getByRole( 'button', {
+			name: 'Add the set to cart',
+		} );
+		expect( button.disabled ).toBe( false );
+		fireEvent.click( button );
+		expect( addBoxToCart ).not.toHaveBeenCalled();
 		expect(
 			screen.getByText( 'Add to cart is turned off in the editor.' )
 		).toBeTruthy();

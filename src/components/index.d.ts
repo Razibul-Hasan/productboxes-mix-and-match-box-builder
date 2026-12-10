@@ -399,6 +399,10 @@ export interface ProductTileProps {
 	onAdd?: () => void;
 	onChange?: ( qty: number ) => void;
 	boxFull?: boolean;
+	/** Most of this product a box holds, once the shopper has reached it while the box has room; 0 hides the note. */
+	limitReached?: number;
+	/** The add button's text; "Add to box" when empty. */
+	addLabel?: string;
 	/** Deprecated: MoneyProvider settings determine the currency. */
 	currency?: string;
 }

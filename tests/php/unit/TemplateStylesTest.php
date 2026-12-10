@@ -50,4 +50,32 @@ final class TemplateStylesTest extends TestCase {
 		$this->assertSame( '#f4f4f5', $result['vars']['--mmbb-text'] );
 		$this->assertSame( '#c8ff2e', $result['vars']['--mmbb-accent'] );
 	}
+
+	/** Savings text reads on the card in every template, and a readable choice is left alone. */
+	public function test_savings_text_reads_on_the_card() {
+		foreach ( array_keys( Template_Styles::DEFAULTS ) as $template ) {
+			$vars = Template_Styles::resolve( array( 'template' => $template ) )['vars'];
+			$this->assertGreaterThanOrEqual( 4.5, \MixMax\BoxBuilder\Storefront\Colors::contrast( $vars['--max-strong'], $vars['--mmbb-surface'] ), $template );
+		}
+		$own = Template_Styles::resolve(
+			array(
+				'template' => 'clean',
+				'colors'   => array( 'savings' => '#7a1f0a' ),
+			)
+		)['vars'];
+		$this->assertSame( '#7a1f0a', $own['--max-strong'] );
+	}
+
+	/** A dark card gets dark hover rows, wells and badges; a light card keeps the base tokens. */
+	public function test_dark_surface_derives_secondary_tokens() {
+		$night = Template_Styles::resolve( array( 'template' => 'night' ) )['vars'];
+		foreach ( array( '--surface-hover', '--surface-sunken', '--line', '--max-soft' ) as $name ) {
+			$this->assertArrayHasKey( $name, $night );
+			$this->assertGreaterThanOrEqual( 4.5, \MixMax\BoxBuilder\Storefront\Colors::contrast( $night['--mmbb-on-surface'], $night[ $name ] ), $name );
+		}
+
+		$clean = Template_Styles::resolve( array( 'template' => 'clean' ) )['vars'];
+		$this->assertArrayNotHasKey( '--surface-hover', $clean );
+		$this->assertArrayNotHasKey( '--max-soft', $clean );
+	}
 }

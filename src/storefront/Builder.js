@@ -31,6 +31,7 @@ import FbtBlock from './FbtBlock';
 import FreeGift from './FreeGift';
 import Hero from './Hero';
 import { NARROW_BELOW, useContainerWidth } from './hooks';
+import QuizFlow from './QuizFlow';
 import {
 	capacityFor,
 	cartRows,
@@ -80,7 +81,7 @@ function startState( env, payload, preview ) {
 	return restore( env, loadBox( payload.id ) );
 }
 
-function BuilderView( { payload, preview, navigate } ) {
+function BuilderView( { payload, preview, navigate, quizResult } ) {
 	const formatMoney = useMoney();
 	const { config, settings, view } = payload;
 	const decimals = Number.isInteger( payload.money.decimals )
@@ -128,8 +129,11 @@ function BuilderView( { payload, preview, navigate } ) {
 	const curated = config.type === 'curated';
 	// Frequently bought together sits under Add to cart on a product page: its own compact view.
 	const fbt = config.type === 'fbt';
+	// The preference quiz: questions, then a set picked from the answers.
+	const quizType = config.type === 'quiz';
 	// The step by step flow. A curated set is one list, so it keeps its own view.
-	const stepsFlow = config.design.flow === 'steps' && ! curated && ! fbt;
+	const stepsFlow =
+		config.design.flow === 'steps' && ! curated && ! fbt && ! quizType;
 	const capacity = capacityFor( config, state.size );
 	const count = state.items.length;
 	const full = capacity > 0 && count >= capacity;
@@ -290,7 +294,7 @@ function BuilderView( { payload, preview, navigate } ) {
 	}
 
 	// Sends the rows to the cart. Returns true when the shopper is on their way to it.
-	async function addToCart( { rows, size = 0, anchor } ) {
+	async function addToCart( { rows, size = 0, anchor, quiz } ) {
 		setBusy( true );
 		setError( '' );
 		const outcome = await addBoxToCart( {
@@ -302,6 +306,7 @@ function BuilderView( { payload, preview, navigate } ) {
 			gift: state.gift,
 			editKey: payload.edit ? payload.edit.key : '',
 			...( anchor ? { anchor } : {} ),
+			...( quiz ? { quiz } : {} ),
 		} );
 		if ( outcome.ok ) {
 			saveBox( payload.id, { ...state, items: [] } );
@@ -331,6 +336,13 @@ function BuilderView( { payload, preview, navigate } ) {
 			return;
 		}
 		await addToCart( { rows, anchor } );
+	}
+
+	async function submitQuiz( rows, answers ) {
+		if ( preview || busy || ! rows.length ) {
+			return;
+		}
+		await addToCart( { rows, quiz: answers } );
 	}
 
 	const gift = (
@@ -411,7 +423,7 @@ function BuilderView( { payload, preview, navigate } ) {
 			subtotal={ subtotal }
 			total={ total }
 			ctaLabel={ ctaLabel }
-			ctaDisabled={ preview || over > 0 }
+			ctaDisabled={ over > 0 }
 			ctaLoading={ busy }
 			onCheckout={ submit }
 			onRemove={ ( index ) => dispatch( { type: 'removeAt', index } ) }
@@ -558,7 +570,8 @@ function BuilderView( { payload, preview, navigate } ) {
 				<div className="mmbb-builder__grid">
 					{ visible.map( ( product ) => {
 						const qty = countOf( state.items, product.id );
-						const atLimit = qty >= limitFor( env, product.id );
+						const limit = limitFor( env, product.id );
+						const atLimit = qty >= limit;
 						return (
 							<ProductTile
 								key={ product.id }
@@ -583,6 +596,11 @@ function BuilderView( { payload, preview, navigate } ) {
 								}
 								qty={ qty }
 								boxFull={ full || atLimit }
+								limitReached={ atLimit && ! full ? limit : 0 }
+								addLabel={
+									config.design.content?.add_label ||
+									undefined
+								}
 								onAdd={ () => {
 									dispatch( {
 										type: 'add',
@@ -626,11 +644,16 @@ function BuilderView( { payload, preview, navigate } ) {
 	return (
 		<TemplateRenderer
 			template={ template }
+			inline={ fbt }
 			context={ {
-				headline: config.design.headline || payload.title,
+				// The add-ons block titles itself; the box's own name is for the merchant.
+				headline:
+					config.design.headline || ( fbt ? '' : payload.title ),
 				intro: config.design.intro || '',
 				count,
-				capacity,
+				// A quiz and add-ons have no box to fill: their capacity is a hidden default, so
+				// templates that show a count or "Up to" leave it out.
+				capacity: quizType || fbt ? 0 : capacity,
 				tiers,
 			} }
 		>
@@ -727,6 +750,21 @@ function BuilderView( { payload, preview, navigate } ) {
 					/>
 				) : null }
 
+				{ quizType ? (
+					<QuizFlow
+						payload={ payload }
+						decimals={ decimals }
+						convert={ convert }
+						narrow={ narrow }
+						busy={ busy }
+						preview={ preview }
+						error={ error }
+						ctaLabel={ settings.ctaLabel }
+						quizResult={ quizResult }
+						onSubmit={ submitQuiz }
+					/>
+				) : null }
+
 				{ stepsFlow ? (
 					<StepFlow
 						payload={ payload }
@@ -761,7 +799,7 @@ function BuilderView( { payload, preview, navigate } ) {
 					/>
 				) : null }
 
-				{ ! curated && ! fbt && ! stepsFlow ? (
+				{ ! curated && ! fbt && ! quizType && ! stepsFlow ? (
 					<>
 						<div
 							className={ `mmbb-builder__layout${
@@ -828,7 +866,7 @@ function BuilderView( { payload, preview, navigate } ) {
 										result.discount > 0 ? subtotal : null
 									}
 									ctaLabel={ ctaLabel }
-									ctaDisabled={ preview || over > 0 }
+									ctaDisabled={ over > 0 }
 									ctaLoading={ busy }
 									onOpen={ () => setDrawerOpen( true ) }
 									onCheckout={ submit }
@@ -862,14 +900,16 @@ function BuilderView( { payload, preview, navigate } ) {
  * The storefront builder.
  *
  * @param {Object}   props
- * @param {Object}   props.payload  Storefront payload from the page, or from `/campaigns/{id}/preview`.
- * @param {boolean}  props.preview  True in the block editor: add to cart is off and nothing is stored.
- * @param {Function} props.navigate Called with the cart URL after a box is added.
+ * @param {Object}   props.payload    Storefront payload from the page, or from `/campaigns/{id}/preview`.
+ * @param {boolean}  props.preview    True in the block editor: add to cart is off and nothing is stored.
+ * @param {Function} props.navigate   Called with the cart URL after a box is added.
+ * @param {Function} props.quizResult Quiz only, editor preview: `( answers ) => Promise<{ products, set_size }>`, used instead of the live result endpoint.
  */
 export default function Builder( {
 	payload,
 	preview = false,
 	navigate = ( url ) => window.location.assign( url ),
+	quizResult,
 } ) {
 	return (
 		<MoneyProvider settings={ payload.money }>
@@ -877,6 +917,7 @@ export default function Builder( {
 				payload={ payload }
 				preview={ preview }
 				navigate={ navigate }
+				quizResult={ quizResult }
 			/>
 		</MoneyProvider>
 	);

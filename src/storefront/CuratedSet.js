@@ -1,4 +1,4 @@
-import { useId, useState } from '@wordpress/element';
+import { useId, useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import {
 	Badge,
@@ -13,6 +13,41 @@ import {
 import Media from '../components/Media';
 import { tierLabel } from '../shared/tiers';
 import { curatedRows, rowIsOn } from './state';
+
+// Two 320px columns and the gap between them: below this the photo sits above the list.
+const SPLIT_FROM = 672;
+
+/**
+ * Whether the set has room for the photo beside the list. Measures the set itself, since a
+ * template can put it in a column much narrower than the builder.
+ *
+ * @param {Object} ref React ref of the set.
+ * @return {boolean} True when the photo and the list fit side by side.
+ */
+function useSideBySide( ref ) {
+	const [ split, setSplit ] = useState( true );
+	useLayoutEffect( () => {
+		const element = ref.current;
+		if ( ! element ) {
+			return undefined;
+		}
+		const measure = () => {
+			const width = element.getBoundingClientRect().width;
+			if ( width > 0 ) {
+				setSplit( width >= SPLIT_FROM );
+			}
+		};
+		measure();
+		if ( typeof window.ResizeObserver !== 'function' ) {
+			window.addEventListener( 'resize', measure );
+			return () => window.removeEventListener( 'resize', measure );
+		}
+		const observer = new window.ResizeObserver( measure );
+		observer.observe( element );
+		return () => observer.disconnect();
+	}, [ ref ] );
+	return split;
+}
 
 const PILLS_MAX = 4;
 
@@ -263,6 +298,14 @@ export default function CuratedSet( {
 	onSubmit,
 	children,
 } ) {
+	const rootRef = useRef( null );
+	const split = useSideBySide( rootRef );
+	let layoutClass = ' is-stacked';
+	if ( narrow ) {
+		layoutClass = ' is-narrow';
+	} else if ( split ) {
+		layoutClass = ' is-split';
+	}
 	const formatMoney = useMoney();
 	const rows = curatedRows( env );
 	const [ focusId, setFocusId ] = useState( null );
@@ -348,7 +391,8 @@ export default function CuratedSet( {
 				size="lg"
 				fullWidth={ narrow }
 				loading={ busy }
-				disabled={ preview || count === 0 || ! result.valid }
+				disabled={ count === 0 || ! result.valid }
+				// The preview shows the button as shoppers see it, in the box's colours; the click does nothing there.
 				onClick={ onSubmit }
 			>
 				{ label }
@@ -365,7 +409,7 @@ export default function CuratedSet( {
 	);
 
 	return (
-		<div className={ `mmbb-curated${ narrow ? ' is-narrow' : '' }` }>
+		<div ref={ rootRef } className={ `mmbb-curated${ layoutClass }` }>
 			{ ! narrow && focusOption ? (
 				<figure className="mmbb-curated__stage">
 					<div className="mmbb-curated__image">

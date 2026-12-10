@@ -15,20 +15,30 @@ export default function LineChart( {
 	const ref = useRef( null );
 	const w = useWidth( ref, 640 );
 	const [ hover, setHover ] = useState( null );
-	const pad = { l: 44, r: 12, t: 22, b: 28 };
-	const iw = Math.max( 10, w - pad.l - pad.r ),
-		ih = height - pad.t - pad.b;
 	const n = labels.length;
 	const scale = niceScale(
 		Math.max( 1, ...series.flatMap( ( s ) => s.data ) ),
 		yTicks
 	);
-	const x = ( i ) => pad.l + ( n <= 1 ? 0 : ( i * iw ) / ( n - 1 ) );
-	const y = ( v ) => pad.t + ih - ( v / scale.max ) * ih;
 	const ticks = Array.from(
 		{ length: yTicks + 1 },
 		( _, i ) => scale.step * i
 	);
+	const tickFmt = formatTick || ( ( v ) => formatCompact( v ) );
+	// Room for the longest value label, such as a currency amount, at about 6.5px a character.
+	const longest = Math.max(
+		...ticks.map( ( t ) => String( tickFmt( t ) ).length )
+	);
+	const pad = {
+		l: Math.max( 44, Math.ceil( longest * 6.5 ) + 14 ),
+		r: 12,
+		t: 22,
+		b: 28,
+	};
+	const iw = Math.max( 10, w - pad.l - pad.r ),
+		ih = height - pad.t - pad.b;
+	const x = ( i ) => pad.l + ( n <= 1 ? 0 : ( i * iw ) / ( n - 1 ) );
+	const y = ( v ) => pad.t + ih - ( v / scale.max ) * ih;
 	const line = ( d ) =>
 		d
 			.map(
@@ -40,7 +50,6 @@ export default function LineChart( {
 			)
 			.join( ' ' );
 	const every = Math.max( 1, Math.ceil( n / 7 ) );
-	const tickFmt = formatTick || ( ( v ) => formatCompact( v ) );
 	const showLegend = legend !== undefined ? legend : series.length > 1;
 	const onMove = ( e ) => {
 		const r = e.currentTarget.getBoundingClientRect();

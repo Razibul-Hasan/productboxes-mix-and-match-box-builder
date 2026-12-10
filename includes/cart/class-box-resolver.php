@@ -10,6 +10,7 @@ namespace MixMax\BoxBuilder\Cart;
 use MixMax\BoxBuilder\Campaigns\Status;
 use MixMax\BoxBuilder\Pricing;
 use MixMax\BoxBuilder\Quotes;
+use MixMax\BoxBuilder\Storefront\Quiz_Matcher;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,7 +21,8 @@ final class Box_Resolver {
 	 *
 	 * @param array  $campaign    Campaign from the repository.
 	 * @param array  $picks       List of { product_id, variation_id, qty } (raw numbers are fine).
-	 * @param array  $options     { size: int, gift_wrap: bool, anchor: int }. `anchor` is the product page's item, for a frequently-bought-together box.
+	 * @param array  $options     { size: int, gift_wrap: bool, anchor: int, quiz: string[], quiz_set: int[]|null }. `anchor` is the product page's item, for a
+	 *                            frequently-bought-together box. `quiz` is a quiz's answer ids, and `quiz_set` the result a cart line was added with.
 	 * @param string $exclude_key Cart item key whose own quantities do not count against stock (an edit or a repricing).
 	 * @param int    $multiplier  How many boxes the line holds, for the stock check.
 	 * @return array { error: string|null, items: array[], quote: array|null, free_gift: array|null }. `error` is a code from Messages.
@@ -54,7 +56,16 @@ final class Box_Resolver {
 			}
 		}
 
-		$allowed  = self::allowed_ids( $config );
+		// A quiz box is the recommended set for its answers. The picks must come from it.
+		$quiz = null;
+		if ( 'quiz' === $config['type'] ) {
+			$quiz = self::quiz_set( $campaign, $options );
+			if ( null === $quiz ) {
+				return $fail( 'quiz_answers' );
+			}
+		}
+
+		$allowed  = null === $quiz ? self::allowed_ids( $config ) : $quiz['set'];
 		$in_cart  = self::cart_quantities( $exclude_key );
 		$decimals = wc_get_price_decimals();
 		$items    = array();
@@ -107,7 +118,7 @@ final class Box_Resolver {
 			}
 		}
 
-		$set_size = 0;
+		$set_size = null === $quiz ? 0 : count( $quiz['set'] );
 		if ( 'curated' === $config['type'] ) {
 			$set      = self::curated_rows( $config );
 			$set_size = count( $set );
@@ -132,12 +143,16 @@ final class Box_Resolver {
 			return $fail( self::quote_error( $quote ) );
 		}
 
-		return array(
+		$resolved = array(
 			'error'     => null,
 			'items'     => $items,
 			'quote'     => $quote,
 			'free_gift' => self::free_gift( $config, $items, $stock_needed, $multiplier ),
 		);
+		if ( null !== $quiz ) {
+			$resolved['quiz'] = $quiz;
+		}
+		return $resolved;
 	}
 
 	/**
@@ -194,6 +209,32 @@ final class Box_Resolver {
 		$known = array( 'empty', 'below_minimum', 'over_capacity', 'invalid_size', 'wrong_count' );
 		$first = isset( $quote['errors'][0] ) ? $quote['errors'][0] : '';
 		return in_array( $first, $known, true ) ? $first : 'invalid_box';
+	}
+
+	/**
+	 * The recommended set behind a quiz box: from the answers, or (for a cart line that is repriced) the
+	 * set it was added with, as far as its products can still be bought.
+	 *
+	 * @param array $campaign Campaign.
+	 * @param array $options  Resolve options: `quiz` answer ids, and `quiz_set` product ids for a reprice.
+	 * @return array|null { set: int[] product ids, ids: string[] answer ids, labels: string[] answer labels }, or null for invalid answers.
+	 */
+	private static function quiz_set( array $campaign, array $options ) {
+		$config   = $campaign['config'];
+		$answers  = isset( $options['quiz'] ) && is_array( $options['quiz'] ) ? array_values( $options['quiz'] ) : array();
+		$selected = Quiz_Matcher::selected( $config, $answers );
+		if ( null === $selected ) {
+			return null;
+		}
+		if ( isset( $options['quiz_set'] ) && is_array( $options['quiz_set'] ) ) {
+			$set = array_keys( Quiz_Matcher::available( $options['quiz_set'] ) );
+		} else {
+			$set = Quiz_Matcher::result( $config, $answers, (int) $campaign['id'] );
+		}
+		if ( empty( $set ) ) {
+			return null;
+		}
+		return array_merge( Quiz_Matcher::snapshot( $selected ), array( 'set' => array_map( 'intval', $set ) ) );
 	}
 
 	/**
@@ -299,6 +340,10 @@ final class Box_Resolver {
 		$products = $config['products'];
 		if ( 'fbt' === $config['type'] ) {
 			// Its products come from the product page: see Fbt_Suggestions.
+			return array();
+		}
+		if ( 'quiz' === $config['type'] ) {
+			// Its products come from the shopper's answers: see Quiz_Matcher.
 			return array();
 		}
 		if ( 'manual' === $products['source'] ) {

@@ -9,6 +9,7 @@ namespace MixMax\BoxBuilder\Cart;
 
 use MixMax\BoxBuilder\Campaigns\Campaign_Repository;
 use MixMax\BoxBuilder\Settings\Settings;
+use MixMax\BoxBuilder\Storefront\Quiz_Result;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -84,6 +85,7 @@ final class Add_To_Cart {
 				'size'      => isset( $_POST['size'] ) ? absint( wp_unslash( $_POST['size'] ) ) : 0, // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified above.
 				'gift_wrap' => $gift['enabled'],
 				'anchor'    => $anchor,
+				'quiz'      => $this->read_quiz( $campaign['config'] ),
 			),
 			$edit_key
 		);
@@ -175,6 +177,7 @@ final class Add_To_Cart {
 		foreach ( $sorted as $item ) {
 			$hash_source[] = array( $item['product_id'], $item['variation_id'], $item['qty'] );
 		}
+		$quiz = ! empty( $resolved['quiz'] ) ? $resolved['quiz'] : null;
 
 		$box = array(
 			'campaign_id' => (int) $campaign['id'],
@@ -183,8 +186,12 @@ final class Add_To_Cart {
 			'gift'        => $gift,
 			'quote'       => $resolved['quote'],
 			'free_gift'   => $resolved['free_gift'],
-			'hash'        => md5( wp_json_encode( array( $campaign['id'], $hash_source, $size, $gift ) ) ),
+			'hash'        => md5( wp_json_encode( null === $quiz ? array( $campaign['id'], $hash_source, $size, $gift ) : array( $campaign['id'], $hash_source, $size, $gift, $quiz['ids'] ) ) ),
 		);
+		if ( null !== $quiz ) {
+			// What was asked and shown, as it was then: the answers' ids and labels, and the products of the result.
+			$box['quiz_answers'] = $quiz;
+		}
 		if ( 'fbt' === $campaign['config']['type'] ) {
 			// The cart checks the box against this page's item again whenever it reprices.
 			$box['anchor'] = (int) $anchor;
@@ -211,6 +218,20 @@ final class Add_To_Cart {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * Read a quiz's answers: one answer id per question, in order. Other boxes have none.
+	 *
+	 * @param array $config Campaign config.
+	 * @return string[]
+	 */
+	private function read_quiz( array $config ) {
+		if ( 'quiz' !== $config['type'] ) {
+			return array();
+		}
+		$raw = isset( $_POST['quiz'] ) && is_array( $_POST['quiz'] ) ? wp_unslash( $_POST['quiz'] ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Verified above; every answer is sanitized by read_answers().
+		return Quiz_Result::read_answers( $raw );
 	}
 
 	/**

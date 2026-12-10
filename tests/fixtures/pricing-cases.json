@@ -303,6 +303,27 @@
 			"expected": { "valid": false, "errors": [ "invalid_size" ], "fee": 0, "tier": null, "next": null, "count": 1, "subtotal": 500, "discount": 0, "total": 500 }
 		},
 		{
+			"name": "quiz: the full recommended set gets the percent discount",
+			"config": { "type": "quiz", "quiz": { "discount_type": "percent", "value": 10, "size": 3 } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1000 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1500 }, { "product_id": 3, "variation_id": 0, "qty": 1, "unit_price_minor": 500 } ],
+			"options": { "set_size": 3 },
+			"expected": { "valid": true, "errors": [], "fee": 0, "tier": { "qty": 3, "discount_type": "percent", "value": 10 }, "next": null, "count": 3, "subtotal": 3000, "discount": 300, "total": 2700 }
+		},
+		{
+			"name": "quiz: part of the recommended set is full price and names what is missing",
+			"config": { "type": "quiz", "quiz": { "discount_type": "fixed_amount", "value": 5, "size": 3 } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1000 }, { "product_id": 2, "variation_id": 0, "qty": 1, "unit_price_minor": 1500 } ],
+			"options": { "set_size": 3 },
+			"expected": { "valid": true, "errors": [], "fee": 0, "tier": null, "next": { "qty": 3, "needed": 1, "discount_type": "fixed_amount", "value": 5 }, "count": 2, "subtotal": 2500, "discount": 0, "total": 2500 }
+		},
+		{
+			"name": "quiz: a result of one product is a full set",
+			"config": { "type": "quiz", "quiz": { "discount_type": "fixed_amount", "value": 2, "size": 3 } },
+			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1000 } ],
+			"options": { "set_size": 1 },
+			"expected": { "valid": true, "errors": [], "fee": 0, "tier": { "qty": 1, "discount_type": "fixed_amount", "value": 2 }, "next": null, "count": 1, "subtotal": 1000, "discount": 200, "total": 800 }
+		},
+		{
 			"name": "curated: gift wrap is added to a partial set",
 			"config": { "type": "curated", "curated": { "discount_type": "percent", "value": 10, "required": [] }, "extras": { "gift_wrap": { "enabled": true, "fee": 2 } } },
 			"items": [ { "product_id": 1, "variation_id": 0, "qty": 1, "unit_price_minor": 1000 } ],

@@ -6,35 +6,37 @@ export default function Compact( { context, children } ) {
 		( tier ) => context.count >= tier.qty
 	);
 	const best = reached[ reached.length - 1 ];
+	// Only tiered boxes pass tiers; the others have no deal to badge.
+	const deal = best || next;
+	const hasHead = context.headline || context.intro || deal;
 	return (
 		<div className="mmbb-template mmbb-template--compact">
-			<header className="mmbb-compact__head">
-				<div>
-					<h2>{ context.headline }</h2>
-					{ context.intro ? <p>{ context.intro }</p> : null }
-				</div>
-				<span className="mmbb-compact__deal">
-					<b>
-						{ best?.label ||
-							next?.label ||
-							__(
-								'Save',
-								'productboxes-mix-and-match-box-builder'
-							) }
-					</b>
-					<small>
-						{ best
-							? __(
-									'now',
-									'productboxes-mix-and-match-box-builder'
-							  )
-							: __(
-									'next deal',
-									'productboxes-mix-and-match-box-builder'
-							  ) }
-					</small>
-				</span>
-			</header>
+			{ hasHead ? (
+				<header className="mmbb-compact__head">
+					<div>
+						{ context.headline ? (
+							<h2>{ context.headline }</h2>
+						) : null }
+						{ context.intro ? <p>{ context.intro }</p> : null }
+					</div>
+					{ deal ? (
+						<span className="mmbb-compact__deal">
+							<b>{ deal.label }</b>
+							<small>
+								{ best
+									? __(
+											'now',
+											'productboxes-mix-and-match-box-builder'
+									  )
+									: __(
+											'next deal',
+											'productboxes-mix-and-match-box-builder'
+									  ) }
+							</small>
+						</span>
+					) : null }
+				</header>
+			) : null }
 			{ context.tiers.length ? (
 				<ol
 					className="mmbb-compact__tiers"

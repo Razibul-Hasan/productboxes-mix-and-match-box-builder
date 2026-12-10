@@ -141,6 +141,42 @@ class PublisherTest extends \WP_UnitTestCase {
 		$this->assertSame( 1, substr_count( get_post( $page_id )->post_content, 'wp:mmbb/box-builder' ) );
 	}
 
+	/** The cart and checkout belong to WooCommerce: a box is not put on them, and they are not offered. */
+	public function test_store_pages_are_refused_and_not_listed() {
+		$id       = $this->valid_campaign();
+		$checkout = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'Checkout',
+				'post_content' => '<!-- wp:woocommerce/checkout /-->',
+			)
+		);
+		$own      = self::factory()->post->create(
+			array(
+				'post_type'  => 'page',
+				'post_title' => 'Gift boxes',
+			)
+		);
+		update_option( 'woocommerce_checkout_page_id', $checkout );
+
+		$response = $this->publish(
+			$id,
+			array(
+				'placement' => 'existing_page',
+				'page_id'   => $checkout,
+			)
+		);
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'mmbb_store_page', $response->as_error()->get_error_code() );
+		$this->assertSame( '<!-- wp:woocommerce/checkout /-->', get_post( $checkout )->post_content );
+
+		$request = new \WP_REST_Request( 'GET', '/mmbb/v1/pages' );
+		$request->set_param( 'per_page', 100 );
+		$listed = wp_list_pluck( rest_get_server()->dispatch( $request )->get_data(), 'id' );
+		$this->assertNotContains( $checkout, $listed );
+		$this->assertContains( $own, $listed );
+	}
+
 	/** A classic page gets the shortcode first. */
 	public function test_existing_classic_page() {
 		$id      = $this->valid_campaign();

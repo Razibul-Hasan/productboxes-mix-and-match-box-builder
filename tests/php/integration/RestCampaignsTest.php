@@ -100,6 +100,7 @@ class RestCampaignsTest extends \WP_UnitTestCase {
 			'duplicate' => array( 'POST', '/mmbb/v1/campaigns/{id}/duplicate', array() ),
 			'publish'   => array( 'POST', '/mmbb/v1/campaigns/{id}/publish', array( 'placement' => 'none' ) ),
 			'preview'   => array( 'GET', '/mmbb/v1/campaigns/{id}/preview', array() ),
+			'empty'     => array( 'DELETE', '/mmbb/v1/campaigns/trash', array() ),
 			'bulk'      => array(
 				'POST',
 				'/mmbb/v1/campaigns/bulk',
@@ -233,7 +234,7 @@ class RestCampaignsTest extends \WP_UnitTestCase {
 		$response = $this->send( 'GET', '/mmbb/v1/campaigns' );
 		$this->assertSame( 200, $response->get_status() );
 		$data = $response->get_data();
-		$this->assertEqualSets( array( 'items', 'total', 'pages', 'counts' ), array_keys( $data ) );
+		$this->assertEqualSets( array( 'items', 'total', 'pages', 'counts', 'trash_days' ), array_keys( $data ) );
 		$this->assertSame( 3, $data['total'] );
 		$this->assertArrayHasKey( 'X-WP-Total', $response->get_headers() );
 
@@ -510,5 +511,103 @@ class RestCampaignsTest extends \WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( 400, $empty->get_status() );
+	}
+
+	/** The trash tab lists trashed boxes with their dates; the other tabs leave them out. */
+	public function test_trash_list() {
+		$kept    = $this->make_campaign();
+		$trashed = $this->make_campaign();
+		$this->repo->delete( $trashed );
+
+		$all = $this->send( 'GET', '/mmbb/v1/campaigns' )->get_data();
+		$this->assertSame( array( $kept ), array_column( $all['items'], 'id' ) );
+		$this->assertSame( 1, $all['counts']['all'] );
+		$this->assertSame( 1, $all['counts']['trash'] );
+		$this->assertSame( EMPTY_TRASH_DAYS, $all['trash_days'] );
+		$this->assertNull( $all['items'][0]['trashed'] );
+
+		$trash = $this->send( 'GET', '/mmbb/v1/campaigns', array( 'status' => 'trash' ) )->get_data();
+		$this->assertSame( array( $trashed ), array_column( $trash['items'], 'id' ) );
+		$row = $trash['items'][0];
+		$this->assertNotNull( $row['trashed'] );
+		$this->assertSame( EMPTY_TRASH_DAYS * DAY_IN_SECONDS, strtotime( $row['purge_date'] ) - strtotime( $row['trashed'] ) );
+	}
+
+	/** Restore puts a published box back published, with the same container product. */
+	public function test_restore_keeps_status_and_container() {
+		$id      = $this->make_campaign();
+		$product = new \WC_Product_Simple();
+		$product->set_name( 'Container' );
+		$product->set_status( 'publish' );
+		$product->save();
+		$pid = $product->get_id();
+		update_post_meta( $pid, '_mmbb_campaign_id', $id );
+		$this->repo->set_container_product( $id, $pid );
+		$this->repo->publish( $id );
+		$this->repo->delete( $id );
+
+		$response = $this->send(
+			'POST',
+			'/mmbb/v1/campaigns/bulk',
+			array(
+				'action' => 'restore',
+				'ids'    => array( $id ),
+			)
+		);
+		$this->assertTrue( $response->get_data()['results'][0]['ok'] );
+		$this->assertSame( 'publish', get_post_status( $id ) );
+		$this->assertSame( 'publish', get_post_status( $pid ) );
+		$this->assertSame( $pid, $this->repo->find( $id )['config']['container_product_id'] );
+	}
+
+	/** A draft comes back as a draft. */
+	public function test_restore_draft() {
+		$id = $this->make_campaign();
+		$this->repo->delete( $id );
+		$this->assertInstanceOf( \WP_Error::class, $this->repo->restore( $this->make_campaign() ) );
+		$this->assertSame( 'draft', $this->repo->restore( $id )['post_status'] );
+	}
+
+	/** Trash actions only touch boxes in the trash. */
+	public function test_trash_actions_need_trashed_boxes() {
+		$live = $this->make_campaign();
+		foreach ( array( 'restore', 'delete_forever' ) as $action ) {
+			$result = $this->send(
+				'POST',
+				'/mmbb/v1/campaigns/bulk',
+				array(
+					'action' => $action,
+					'ids'    => array( $live ),
+				)
+			)->get_data()['results'][0];
+			$this->assertFalse( $result['ok'] );
+			$this->assertSame( 'mmbb_not_in_trash', $result['code'] );
+		}
+		$this->assertSame( 'draft', get_post_status( $live ) );
+	}
+
+	/** Delete permanently and Empty trash remove boxes for good. */
+	public function test_delete_forever_and_empty_trash() {
+		$one  = $this->make_campaign();
+		$two  = $this->make_campaign();
+		$kept = $this->make_campaign();
+		$this->repo->delete( $one );
+		$this->repo->delete( $two );
+
+		$this->send(
+			'POST',
+			'/mmbb/v1/campaigns/bulk',
+			array(
+				'action' => 'delete_forever',
+				'ids'    => array( $one ),
+			)
+		);
+		$this->assertNull( get_post( $one ) );
+
+		$response = $this->send( 'DELETE', '/mmbb/v1/campaigns/trash' );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 1, $response->get_data()['deleted'] );
+		$this->assertNull( get_post( $two ) );
+		$this->assertSame( 'draft', get_post_status( $kept ) );
 	}
 }

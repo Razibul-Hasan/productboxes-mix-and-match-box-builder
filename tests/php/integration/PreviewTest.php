@@ -159,12 +159,26 @@ class PreviewTest extends \WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'mmbb-builder', apply_filters( 'the_content', 'Again' ) );
 	}
 
-	/** On the blog home or an archive, the preview shows the box alone. */
+	/** On the blog home or an archive, the preview shows the box on a page of the store, between its header and footer. */
 	public function test_listing_uses_box_only_template() {
 		$this->go_to( home_url( '/' ) );
 		Preview::start( $this->box );
 		$this->assertSame( MMBB_PATH . 'includes/storefront/preview-template.php', apply_filters( 'template_include', '/theme/index.php' ) );
 		$this->assertFalse( has_filter( 'the_content', array( Preview::class, 'prepend' ) ) );
+		$this->assertTrue( Preview::framed() );
+	}
+
+	/** A bare preview, for a page builder's frame, shows the box without the store's header and footer. */
+	public function test_bare_preview_is_not_framed() {
+		$this->go_to( add_query_arg( Preview::BARE_ARG, '1', home_url( '/' ) ) );
+		$_GET[ Preview::BARE_ARG ] = '1';
+		Preview::start( $this->box );
+		unset( $_GET[ Preview::BARE_ARG ] );
+		$this->assertSame( MMBB_PATH . 'includes/storefront/preview-template.php', apply_filters( 'template_include', '/theme/index.php' ) );
+		$this->assertFalse( Preview::framed() );
+
+		Preview::reset();
+		$this->assertFalse( Preview::framed() );
 	}
 
 	/** A page that already holds the box is left as it is. */

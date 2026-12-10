@@ -225,6 +225,7 @@ class CampaignRepositoryTest extends \WP_UnitTestCase {
 		$this->assertSame(
 			array(
 				'all'         => 3,
+				'trash'       => 0,
 				'draft'       => 1,
 				'scheduled'   => 0,
 				'active'      => 1,

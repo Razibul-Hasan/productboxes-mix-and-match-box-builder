@@ -249,16 +249,31 @@ describe( 'fbt view', () => {
 		).toBeTruthy();
 	} );
 
-	it( 'turns add to cart off in the preview', () => {
+	it( 'shows add to cart as shoppers see it in the preview, and adds nothing', () => {
 		view( payload(), { preview: true } );
-		expect(
-			screen.getByRole( 'button', { name: 'Add 4 items to cart' } )
-				.disabled
-		).toBe( true );
+		const button = screen.getByRole( 'button', {
+			name: 'Add 4 items to cart',
+		} );
+		expect( button.disabled ).toBe( false );
+		fireEvent.click( button );
 		expect(
 			screen.getByText( 'Add to cart is turned off in the editor.' )
 		).toBeTruthy();
 		expect( addBoxToCart ).not.toHaveBeenCalled();
+	} );
+
+	it( 'explains an empty preview, and shows shoppers nothing', () => {
+		const empty = payload( { anchor: 0 }, [] );
+		const { container, unmount } = view( empty, { preview: true } );
+		expect(
+			screen.getByText(
+				'Add an in-stock product to your store to preview this. The suggestions show on its product page.'
+			)
+		).toBeTruthy();
+		unmount();
+		const live = view( payload( { anchor: 0 }, [] ) );
+		expect( live.container.querySelector( '.mmbb-fbt' ) ).toBeNull();
+		expect( container.textContent ).toBe( '' );
 	} );
 
 	it( 'leaves other types on their own view', () => {

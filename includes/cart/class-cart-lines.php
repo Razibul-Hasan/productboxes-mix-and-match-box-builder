@@ -215,17 +215,33 @@ final class Cart_Lines {
 		}
 
 		$gift     = isset( $box['gift'] ) && is_array( $box['gift'] ) ? $box['gift'] : array();
-		$resolved = Box_Resolver::resolve(
-			$campaign,
-			$picks,
-			array(
-				'size'      => isset( $box['size'] ) ? (int) $box['size'] : 0,
-				'gift_wrap' => ! empty( $gift['enabled'] ),
-				'anchor'    => isset( $box['anchor'] ) ? (int) $box['anchor'] : 0,
-			),
-			$key,
-			$items_mode ? 1 : max( 1, (int) $line['quantity'] )
+		$options  = array(
+			'size'      => isset( $box['size'] ) ? (int) $box['size'] : 0,
+			'gift_wrap' => ! empty( $gift['enabled'] ),
+			'anchor'    => isset( $box['anchor'] ) ? (int) $box['anchor'] : 0,
+			// The result the shopper was shown. A reprice keeps it, so a best seller moving up the list never drops a box.
+			'quiz'      => isset( $box['quiz_answers']['ids'] ) && is_array( $box['quiz_answers']['ids'] ) ? $box['quiz_answers']['ids'] : array(),
+			'quiz_set'  => isset( $box['quiz_answers']['set'] ) && is_array( $box['quiz_answers']['set'] ) ? array_map( 'intval', $box['quiz_answers']['set'] ) : null,
 		);
+		$boxes    = $items_mode ? 1 : max( 1, (int) $line['quantity'] );
+		$resolved = Box_Resolver::resolve( $campaign, $picks, $options, $key, $boxes );
+		if ( 'out_of_stock' === $resolved['error'] && $boxes > 1 ) {
+			// More boxes than the items' stock allows (say the quantity was raised in the cart): keep as many as fit.
+			$fits = $this->most_boxes_in_stock( $campaign, $picks, $options, $key, $boxes - 1 );
+			if ( $fits > 0 ) {
+				$resolved                                = Box_Resolver::resolve( $campaign, $picks, $options, $key, $fits );
+				$cart->cart_contents[ $key ]['quantity'] = $fits;
+				wc_add_notice(
+					sprintf(
+						/* translators: 1: box name, 2: how many of the box the cart now holds */
+						__( 'There is not enough stock for more of %1$s, so your cart now holds %2$d.', 'productboxes-mix-and-match-box-builder' ),
+						$line['data'] instanceof \WC_Product ? $line['data']->get_name() : __( 'Your box', 'productboxes-mix-and-match-box-builder' ),
+						$fits
+					),
+					'notice'
+				);
+			}
+		}
 		if ( null !== $resolved['error'] ) {
 			$this->drop( $cart, $key, $line, $resolved['error'] );
 			return;
@@ -253,6 +269,30 @@ final class Cart_Lines {
 		self::apply_item_tax( $cart->cart_contents[ $key ]['data'], $resolved['items'] );
 		// A box of downloads or services needs no shipping. Gift wrap is a physical extra.
 		$cart->cart_contents[ $key ]['data']->set_virtual( empty( $gift['enabled'] ) && self::all_virtual( $resolved['items'], $resolved['free_gift'] ) );
+	}
+
+	/**
+	 * The most boxes, up to a limit, whose items are all in stock.
+	 *
+	 * @param array   $campaign Campaign.
+	 * @param array[] $picks    The box's picks.
+	 * @param array   $options  Resolve options.
+	 * @param string  $key      Cart item key of the line.
+	 * @param int     $most     Upper limit.
+	 * @return int 0 when not even one box fits.
+	 */
+	private function most_boxes_in_stock( array $campaign, array $picks, array $options, $key, $most ) {
+		$low  = 0;
+		$high = (int) $most;
+		while ( $low < $high ) {
+			$mid = (int) ceil( ( $low + $high ) / 2 );
+			if ( null === Box_Resolver::resolve( $campaign, $picks, $options, $key, $mid )['error'] ) {
+				$low = $mid;
+			} else {
+				$high = $mid - 1;
+			}
+		}
+		return $low;
 	}
 
 	/**
@@ -514,6 +554,9 @@ final class Cart_Lines {
 		if ( ! empty( $box['gift']['hide_prices'] ) ) {
 			$rows[ __( 'Packing slip', 'productboxes-mix-and-match-box-builder' ) ] = __( 'Prices hidden', 'productboxes-mix-and-match-box-builder' );
 		}
+		if ( ! empty( $box['quiz_answers']['labels'] ) && is_array( $box['quiz_answers']['labels'] ) ) {
+			$rows[ __( 'Your answers', 'productboxes-mix-and-match-box-builder' ) ] = Box_Text::answers( $box['quiz_answers']['labels'] );
+		}
 		if ( ! empty( $box['free_gift']['name'] ) ) {
 			$rows[ __( 'Free gift', 'productboxes-mix-and-match-box-builder' ) ] = $box['free_gift']['name'];
 		}
@@ -652,6 +695,10 @@ final class Cart_Lines {
 		}
 		// A frequently-bought-together box is built on a product page, not in a builder, so it has nothing to reopen.
 		if ( ! empty( $cart_item['mmbb_box']['anchor'] ) ) {
+			return '';
+		}
+		// A quiz box is the answer to a quiz, so there is no builder to reopen.
+		if ( ! empty( $cart_item['mmbb_box']['quiz_answers'] ) ) {
 			return '';
 		}
 		$url = $this->builder_url( $cart_item['mmbb_box'] );

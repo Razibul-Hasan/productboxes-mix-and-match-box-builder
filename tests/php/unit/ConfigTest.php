@@ -851,4 +851,219 @@ class ConfigTest extends TestCase {
 		$this->assertFalse( $config['design']['content']['show_headline'] );
 		$this->assertFalse( $config['design']['content']['show_intro'] );
 	}
+
+	/** A quiz has defaults, clamps what it is given and makes up missing ids. */
+	public function test_quiz_defaults_and_sanitizing() {
+		$this->assertContains( 'quiz', Config::TYPES );
+		$this->assertSame(
+			array(
+				'questions'     => array(),
+				'size'          => 3,
+				'fallback'      => array(),
+				'pins'          => array(),
+				'discount_type' => 'percent',
+				'value'         => 10,
+				'intro'         => '',
+			),
+			Config::sanitize( array() )['quiz'],
+			'A stored config without a quiz block gets the default.'
+		);
+
+		$answers = static function ( $count ) {
+			$out = array();
+			for ( $i = 0; $i < $count; $i++ ) {
+				$out[] = array( 'label' => 'Answer ' . $i );
+			}
+			return $out;
+		};
+		$config  = Config::sanitize(
+			array(
+				'type' => 'quiz',
+				'quiz' => array(
+					'size'          => 99,
+					'value'         => 150,
+					'intro'         => str_repeat( 'x', 200 ),
+					'fallback'      => array( 5, '7', 5, 'x', -1 ),
+					'discount_type' => 'box_price',
+					'questions'     => array(
+						array(
+							'id'      => 'Q One!',
+							'text'    => str_repeat( 'q', 200 ),
+							'answers' => $answers( 8 ),
+						),
+						'not a question',
+						array(
+							'id'      => 'Q1',
+							'text'    => 'Dup id',
+							'answers' => array(
+								array(
+									'id'        => 'a1',
+									'label'     => str_repeat( 'l', 90 ),
+									'terms'     => array( 4, '4', 9, 'x', 0 ),
+									'price_min' => '30',
+									'price_max' => '10',
+									'image_id'  => '-5',
+								),
+								array(
+									'id'    => 'a1',
+									'label' => 'Same id',
+								),
+							),
+						),
+						array( 'text' => 'Three' ),
+						array( 'text' => 'Four' ),
+						array( 'text' => 'Five' ),
+						array( 'text' => 'Six, dropped' ),
+					),
+				),
+			)
+		);
+		$quiz    = $config['quiz'];
+
+		$this->assertSame( 6, $quiz['size'], 'The size is clamped.' );
+		$this->assertSame( 'percent', $quiz['discount_type'], 'A quiz has no box price.' );
+		$this->assertSame( 90.0, (float) $quiz['value'], 'Percent is capped.' );
+		$this->assertSame( 160, strlen( $quiz['intro'] ) );
+		$this->assertSame( array( 5, 7 ), $quiz['fallback'] );
+		$this->assertCount( 5, $quiz['questions'], 'Extra questions are dropped.' );
+
+		$first = $quiz['questions'][0];
+		$this->assertSame( 'qone', $first['id'], 'An id is lowercased and cleaned.' );
+		$this->assertSame( 160, strlen( $first['text'] ) );
+		$this->assertCount( 6, $first['answers'], 'Extra answers are dropped.' );
+		$this->assertSame( array( 'a1', 'a2', 'a3', 'a4', 'a5', 'a6' ), array_column( $first['answers'], 'id' ), 'Missing answer ids are made up.' );
+
+		$second = $quiz['questions'][1];
+		$this->assertSame( 'q1', $second['id'], 'The not-a-question row was skipped.' );
+		$this->assertSame( 60, strlen( $second['answers'][0]['label'] ) );
+		$this->assertSame( array( 4, 9 ), $second['answers'][0]['terms'] );
+		$this->assertSame( 0, $second['answers'][0]['image_id'] );
+		$this->assertSame( 10, $second['answers'][0]['price_min'], 'A reversed price band is swapped.' );
+		$this->assertSame( 30, $second['answers'][0]['price_max'] );
+		$this->assertSame( array( 'a7', 'a8' ), array_column( $second['answers'], 'id' ) );
+		$this->assertNotContains( $second['answers'][1]['id'], array_column( $first['answers'], 'id' ), 'Answer ids are unique across the quiz.' );
+
+		$ids = array_column( $quiz['questions'], 'id' );
+		$this->assertSame( count( $ids ), count( array_unique( $ids ) ) );
+		$this->assertSame( $config, Config::sanitize( $config ), 'Sanitizing again changes nothing.' );
+
+		$short = Config::sanitize( array( 'quiz' => array( 'size' => 0 ) ) );
+		$this->assertSame( 1, $short['quiz']['size'] );
+	}
+
+	/** A fixed amount is kept, and a pin is kept only when it names known answers and products. */
+	public function test_quiz_pins_and_amounts() {
+		$input  = array(
+			'type' => 'quiz',
+			'quiz' => array(
+				'discount_type' => 'fixed_amount',
+				'value'         => '4.50',
+				'questions'     => array(
+					array(
+						'text'    => 'One',
+						'answers' => array(
+							array(
+								'id'    => 'a1',
+								'label' => 'A',
+							),
+							array(
+								'id'    => 'a2',
+								'label' => 'B',
+							),
+						),
+					),
+					array(
+						'text'    => 'Two',
+						'answers' => array(
+							array(
+								'id'    => 'a3',
+								'label' => 'C',
+							),
+							array(
+								'id'    => 'a4',
+								'label' => 'D',
+							),
+						),
+					),
+				),
+				'pins'          => array(
+					array(
+						'answers' => array( 'a1', 'a4' ),
+						'ids'     => array( 11, '12', 11, 0, 13, 14, 15, 16, 17 ),
+					),
+					array(
+						'answers' => array( 'a4', 'a1' ),
+						'ids'     => array( 99 ),
+					),
+					array(
+						'answers' => array( 'a1', 'nope' ),
+						'ids'     => array( 5 ),
+					),
+					array(
+						'answers' => array( 'a2', 'a3' ),
+						'ids'     => array(),
+					),
+					'junk',
+				),
+			),
+		);
+		$config = Config::sanitize( $input );
+
+		$this->assertSame( 'fixed_amount', $config['quiz']['discount_type'] );
+		$this->assertEquals( 4.5, $config['quiz']['value'] );
+		$this->assertSame(
+			array(
+				array(
+					'answers' => array( 'a1', 'a4' ),
+					'ids'     => array( 11, 12, 13, 14, 15, 16 ),
+				),
+			),
+			$config['quiz']['pins'],
+			'Pins keep known answers and at most six products; a repeated combination, an unknown answer and an empty pin are dropped.'
+		);
+	}
+
+	/** A quiz needs a question with two labelled answers, and a discount. */
+	public function test_validate_quiz() {
+		$codes = static function ( $input ) {
+			return array_column( Config::validate( Config::sanitize( $input ) ), 'code' );
+		};
+		$ok    = array(
+			'type' => 'quiz',
+			'quiz' => array(
+				'questions' => array(
+					array(
+						'text'    => 'Which?',
+						'answers' => array(
+							array( 'label' => 'This' ),
+							array( 'label' => 'That' ),
+						),
+					),
+				),
+			),
+		);
+		$this->assertSame( array(), $codes( $ok ), 'A quiz needs no product list.' );
+
+		$this->assertSame( array( 'quiz_no_questions' ), $codes( array( 'type' => 'quiz' ) ) );
+
+		$one                                    = $ok;
+		$one['quiz']['questions'][0]['answers'] = array( array( 'label' => 'Only one' ) );
+		$this->assertSame( array( 'quiz_no_questions' ), $codes( $one ) );
+
+		$blank                                      = $ok;
+		$blank['quiz']['questions'][0]['answers'][] = array( 'label' => '' );
+		$this->assertSame( array( 'quiz_answer_label' ), $codes( $blank ), 'A question stays valid while a blank answer is flagged.' );
+
+		$no_text                                 = $ok;
+		$no_text['quiz']['questions'][0]['text'] = '';
+		$this->assertSame( array( 'quiz_no_questions' ), $codes( $no_text ) );
+
+		$free                  = $ok;
+		$free['quiz']['value'] = 0;
+		$this->assertSame( array( 'discount_required' ), $codes( $free ) );
+
+		$active = Config::active_questions( Config::sanitize( $blank )['quiz'] );
+		$this->assertCount( 1, $active );
+		$this->assertCount( 2, $active[0]['answers'], 'Blank answers are not asked.' );
+	}
 }

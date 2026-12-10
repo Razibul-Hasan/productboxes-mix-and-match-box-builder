@@ -68,6 +68,8 @@ class Pages_Controller extends Base_Controller {
 			'order'          => 'ASC',
 			'posts_per_page' => (int) $request['per_page'],
 			'paged'          => (int) $request['page'],
+			// A box can't go on the shop, cart, checkout or account page.
+			'post__not_in'   => \MixMax\BoxBuilder\Campaigns\Publisher::store_pages(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Four ids at most.
 		);
 		if ( '' !== (string) $request['search'] ) {
 			$args['s'] = $request['search'];

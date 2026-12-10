@@ -219,6 +219,26 @@ describe( 'Design component contract', () => {
 		expect( screen.getByText( '4,05 €' ) ).toBeTruthy();
 	} );
 
+	it( 'uses the merchant’s add button text, and keeps the product in its name', () => {
+		const { rerender } = render(
+			<components.ProductTile name="Cookie" price={ 450 } />
+		);
+		expect(
+			screen.getByRole( 'button', { name: 'Add Cookie to box' } )
+		).toBeTruthy();
+		rerender(
+			<components.ProductTile
+				name="Cookie"
+				price={ 450 }
+				addLabel="Pick it"
+			/>
+		);
+		const button = screen.getByRole( 'button', {
+			name: 'Pick it: Cookie',
+		} );
+		expect( button.textContent ).toContain( 'Pick it' );
+	} );
+
 	it( 'renders stock and fullness states', () => {
 		const { rerender } = render(
 			<components.ProductTile name="Cookie" price={ 450 } stock={ 0 } />

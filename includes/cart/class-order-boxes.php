@@ -56,6 +56,7 @@ final class Order_Boxes {
 		return array(
 			'discount'  => __( 'Box discount', 'productboxes-mix-and-match-box-builder' ),
 			'contents'  => __( 'Contents', 'productboxes-mix-and-match-box-builder' ),
+			'answers'   => __( 'Your answers', 'productboxes-mix-and-match-box-builder' ),
 			'gift'      => __( 'Gift message', 'productboxes-mix-and-match-box-builder' ),
 			'gift_to'   => __( 'Gift to', 'productboxes-mix-and-match-box-builder' ),
 			'gift_from' => __( 'Gift from', 'productboxes-mix-and-match-box-builder' ),
@@ -95,6 +96,9 @@ final class Order_Boxes {
 			$item->add_meta_data( $labels['discount'], $discount, true );
 		}
 		$item->add_meta_data( $labels['contents'], Box_Text::contents( $box['items'] ), true );
+		if ( ! empty( $box['quiz_answers']['labels'] ) && is_array( $box['quiz_answers']['labels'] ) ) {
+			$item->add_meta_data( $labels['answers'], Box_Text::answers( $box['quiz_answers']['labels'] ), true );
+		}
 		if ( ! empty( $box['gift']['to'] ) ) {
 			$item->add_meta_data( $labels['gift_to'], $box['gift']['to'], true );
 		}
@@ -230,6 +234,11 @@ final class Order_Boxes {
 		$refund = wc_get_order( $refund_id );
 		$order  = $refund instanceof \WC_Order_Refund ? wc_get_order( $refund->get_parent_id() ) : false;
 		if ( ! $order instanceof \WC_Order ) {
+			return;
+		}
+		// The same switch WooCommerce's own wc_restock_refunded_items() obeys. Stock managers
+		// (ATUM, for one) use it to stop restocking on refund; box items must follow it too.
+		if ( ! apply_filters( 'woocommerce_can_restock_refunded_items', true, $order, $args['line_items'] ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core filter.
 			return;
 		}
 		foreach ( $order->get_items() as $item_id => $item ) {

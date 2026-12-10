@@ -32,7 +32,7 @@ final class Templates {
 			array(
 				'id'          => 'holiday',
 				'title'       => __( 'Holiday treat box', 'productboxes-mix-and-match-box-builder' ),
-				'type_label'  => __( 'Tiered mix', 'productboxes-mix-and-match-box-builder' ),
+				'type_label'  => __( 'Buy more, save more', 'productboxes-mix-and-match-box-builder' ),
 				'description' => __( 'Up to 12 items. 10 / 15 / 25% off. Countdown on.', 'productboxes-mix-and-match-box-builder' ),
 				'art'         => array( 'cookie', 'macaron', 'donut', 'chocolate' ),
 				'config'      => array(
@@ -60,7 +60,7 @@ final class Templates {
 			array(
 				'id'          => 'spa',
 				'title'       => __( 'Build-a-spa kit', 'productboxes-mix-and-match-box-builder' ),
-				'type_label'  => __( 'Fixed box', 'productboxes-mix-and-match-box-builder' ),
+				'type_label'  => __( 'Build a box', 'productboxes-mix-and-match-box-builder' ),
 				'description' => __( 'Sizes 4 and 6. Gift wrap add-on.', 'productboxes-mix-and-match-box-builder' ),
 				'art'         => array( 'soap', 'candle', 'honey', 'tea' ),
 				'config'      => array(
@@ -90,7 +90,7 @@ final class Templates {
 			array(
 				'id'          => 'snack',
 				'title'       => __( 'Snack pack', 'productboxes-mix-and-match-box-builder' ),
-				'type_label'  => __( 'Bundle price', 'productboxes-mix-and-match-box-builder' ),
+				'type_label'  => __( 'X for $Y deal', 'productboxes-mix-and-match-box-builder' ),
 				'description' => __( 'Any 6 for one price. Duplicates allowed.', 'productboxes-mix-and-match-box-builder' ),
 				'art'         => array( 'cookie', 'chocolate', 'donut', 'cookie' ),
 				'config'      => array(
@@ -113,7 +113,7 @@ final class Templates {
 			array(
 				'id'          => 'gift',
 				'title'       => __( 'Build-a-gift', 'productboxes-mix-and-match-box-builder' ),
-				'type_label'  => __( 'Fixed box', 'productboxes-mix-and-match-box-builder' ),
+				'type_label'  => __( 'Build a box', 'productboxes-mix-and-match-box-builder' ),
 				'description' => __( 'One size, gift message, no prices inside.', 'productboxes-mix-and-match-box-builder' ),
 				'art'         => array( 'candle', 'tea', 'macaron', 'honey' ),
 				'config'      => array(
@@ -147,7 +147,7 @@ final class Templates {
 			array(
 				'id'          => 'complete',
 				'title'       => __( 'Complete the set', 'productboxes-mix-and-match-box-builder' ),
-				'type_label'  => __( 'Curated set', 'productboxes-mix-and-match-box-builder' ),
+				'type_label'  => __( 'Product bundle', 'productboxes-mix-and-match-box-builder' ),
 				'description' => __( 'A set you choose. 10% off when shoppers take every item.', 'productboxes-mix-and-match-box-builder' ),
 				'art'         => array( 'soap', 'candle', 'tea', 'honey' ),
 				'config'      => array(
@@ -198,7 +198,7 @@ final class Templates {
 	 * Used only when a box is created with a type and the blank template. The
 	 * merchant changes every number in the editor.
 	 *
-	 * @param string $type Box type: tiered, fixed, bundle, curated or fbt.
+	 * @param string $type Box type: tiered, fixed, bundle, curated, fbt or quiz.
 	 * @return array Partial config, or an empty array for an unknown type.
 	 */
 	public static function starter( $type ) {
@@ -260,6 +260,56 @@ final class Templates {
 					),
 				),
 			),
+			'quiz'    => array(
+				'type'   => 'quiz',
+				'box'    => array(
+					'allow_duplicates' => false,
+					'max_per_product'  => 1,
+				),
+				'quiz'   => array(
+					'questions'     => array(
+						self::question(
+							'q1',
+							__( 'What are you shopping for?', 'productboxes-mix-and-match-box-builder' ),
+							array(
+								self::answer( 'a1', __( 'For me', 'productboxes-mix-and-match-box-builder' ) ),
+								self::answer( 'a2', __( 'A gift', 'productboxes-mix-and-match-box-builder' ) ),
+								self::answer( 'a3', __( 'For my home', 'productboxes-mix-and-match-box-builder' ) ),
+							)
+						),
+						self::question(
+							'q2',
+							__( 'What is your style?', 'productboxes-mix-and-match-box-builder' ),
+							array(
+								self::answer( 'a4', __( 'Classic', 'productboxes-mix-and-match-box-builder' ) ),
+								self::answer( 'a5', __( 'Modern', 'productboxes-mix-and-match-box-builder' ) ),
+								self::answer( 'a6', __( 'Playful', 'productboxes-mix-and-match-box-builder' ) ),
+							)
+						),
+						self::question(
+							'q3',
+							__( 'How much would you like to spend?', 'productboxes-mix-and-match-box-builder' ),
+							array(
+								self::answer( 'a7', __( 'Under 25', 'productboxes-mix-and-match-box-builder' ), 0, 25 ),
+								self::answer( 'a8', __( '25 to 60', 'productboxes-mix-and-match-box-builder' ), 25, 60 ),
+								self::answer( 'a9', __( 'Over 60', 'productboxes-mix-and-match-box-builder' ), 60, 0 ),
+							)
+						),
+					),
+					'size'          => 3,
+					'discount_type' => 'percent',
+					'value'         => 10,
+				),
+				'design' => array(
+					'template'   => 'clean',
+					'show_hero'  => false,
+					'flow'       => 'page',
+					'typography' => array(
+						'heading_font' => 'theme',
+						'body_font'    => 'theme',
+					),
+				),
+			),
 			'curated' => array(
 				'type'    => 'curated',
 				'box'     => array(
@@ -273,6 +323,42 @@ final class Templates {
 			),
 		);
 		return isset( $starters[ $type ] ) ? $starters[ $type ] : array();
+	}
+
+	/**
+	 * One quiz question for a starter.
+	 *
+	 * @param string  $id      Question id.
+	 * @param string  $text    Question.
+	 * @param array[] $answers Answers.
+	 * @return array
+	 */
+	private static function question( $id, $text, array $answers ) {
+		return array(
+			'id'      => $id,
+			'text'    => $text,
+			'answers' => $answers,
+		);
+	}
+
+	/**
+	 * One quiz answer for a starter. The merchant ties it to products by adding terms.
+	 *
+	 * @param string    $id    Answer id.
+	 * @param string    $label Answer.
+	 * @param int|float $min   Lowest price, 0 for none.
+	 * @param int|float $max   Highest price, 0 for none.
+	 * @return array
+	 */
+	private static function answer( $id, $label, $min = 0, $max = 0 ) {
+		return array(
+			'id'        => $id,
+			'label'     => $label,
+			'image_id'  => 0,
+			'terms'     => array(),
+			'price_min' => $min,
+			'price_max' => $max,
+		);
 	}
 
 	/**

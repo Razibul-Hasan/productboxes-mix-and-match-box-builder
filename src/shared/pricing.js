@@ -124,10 +124,11 @@ export function quote( config, items, options = {} ) {
 				value: bundle.price || 0,
 			};
 		}
-	} else if ( type === 'curated' ) {
+	} else if ( type === 'curated' || type === 'quiz' ) {
 		// One row per set item; the discount needs every item. A partial set is sold at full price.
+		// A quiz's set is its result, and its discount sits in the quiz section.
 		const setSize = Math.trunc( options.set_size || 0 );
-		const curated = config.curated || {};
+		const curated = config[ type ] || {};
 		const full = {
 			qty: setSize,
 			discount_type: curated.discount_type || 'percent',

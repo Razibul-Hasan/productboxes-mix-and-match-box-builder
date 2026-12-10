@@ -22,6 +22,8 @@ export default function ProductTile( {
 	onAdd,
 	onChange,
 	boxFull,
+	limitReached,
+	addLabel,
 } ) {
 	const formatMoney = useMoney();
 	const inBox = qty > 0;
@@ -108,19 +110,37 @@ export default function ProductTile( {
 						) }
 					</Button>
 				) : inBox ? (
-					<QuantityStepper
-						value={ qty }
-						onChange={ onChange }
-						max={ boxFull ? qty : 99 }
-						fullWidth
-						label={ sprintf(
-							/* translators: %s: Product name. */ __(
-								'Quantity of %s',
-								'productboxes-mix-and-match-box-builder'
-							),
-							name
-						) }
-					/>
+					<>
+						<QuantityStepper
+							value={ qty }
+							onChange={ onChange }
+							max={ boxFull ? qty : 99 }
+							fullWidth
+							label={ sprintf(
+								/* translators: %s: Product name. */ __(
+									'Quantity of %s',
+									'productboxes-mix-and-match-box-builder'
+								),
+								name
+							) }
+						/>
+						{ limitReached ? (
+							<p className="mmbb-tile__limit" role="status">
+								{ limitReached === 1
+									? __(
+											'One per box',
+											'productboxes-mix-and-match-box-builder'
+									  )
+									: sprintf(
+											/* translators: %d: Most of one product a box can hold. */ __(
+												'Up to %d per box',
+												'productboxes-mix-and-match-box-builder'
+											),
+											limitReached
+									  ) }
+							</p>
+						) : null }
+					</>
 				) : (
 					<Button
 						variant="primary"
@@ -131,6 +151,15 @@ export default function ProductTile( {
 						aria-label={
 							boxFull
 								? undefined
+								: addLabel
+								? sprintf(
+										/* translators: 1: The merchant's add button label, 2: Product name. */ __(
+											'%1$s: %2$s',
+											'productboxes-mix-and-match-box-builder'
+										),
+										addLabel,
+										name
+								  )
 								: sprintf(
 										/* translators: %s: Product name. */ __(
 											'Add %s to box',
@@ -145,7 +174,8 @@ export default function ProductTile( {
 									'Box is full',
 									'productboxes-mix-and-match-box-builder'
 							  )
-							: __(
+							: addLabel ||
+							  __(
 									'Add to box',
 									'productboxes-mix-and-match-box-builder'
 							  ) }

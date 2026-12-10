@@ -253,7 +253,20 @@ final class Container_Products {
 			'limit'  => 1,
 			'return' => 'ids',
 		);
-		if ( ! empty( $products['ids'] ) && 'manual' === $products['source'] ) {
+		$type     = isset( $campaign['config']['type'] ) ? (string) $campaign['config']['type'] : '';
+		// A quiz and add-ons don't use the product list: their products are the quiz's fallback
+		// picks, and the product pages the add-ons show on, then the suggestions.
+		$own = array();
+		if ( 'quiz' === $type && ! empty( $campaign['config']['quiz']['fallback'] ) ) {
+			$own = (array) $campaign['config']['quiz']['fallback'];
+		} elseif ( 'fbt' === $type && isset( $campaign['config']['fbt'] ) ) {
+			$fbt = $campaign['config']['fbt'];
+			$own = array_merge( (array) ( $fbt['anchors'] ?? array() ), (array) ( $fbt['ids'] ?? array() ) );
+		}
+		if ( $own ) {
+			$args['include'] = array_map( 'absint', array_slice( $own, 0, 20 ) );
+			$args['orderby'] = 'post__in';
+		} elseif ( ! empty( $products['ids'] ) && 'manual' === $products['source'] ) {
 			$args['include'] = array_map( 'absint', array_slice( (array) $products['ids'], 0, 20 ) );
 			$args['orderby'] = 'post__in';
 		} elseif ( ! empty( $products['term_ids'] ) && 'category' === $products['source'] ) {
@@ -298,7 +311,7 @@ final class Container_Products {
 	 */
 	private static function title( $title ) {
 		$title = trim( (string) $title );
-		return '' === $title ? __( 'Untitled campaign', 'productboxes-mix-and-match-box-builder' ) : $title;
+		return '' === $title ? __( 'Untitled box', 'productboxes-mix-and-match-box-builder' ) : $title;
 	}
 
 	/**

@@ -94,6 +94,9 @@ final class Box_Rules {
 		if ( 'fbt' === $config['type'] ) {
 			return self::check_fbt( $config, $rows, $count );
 		}
+		if ( 'quiz' === $config['type'] ) {
+			return self::check_quiz( $config, $rows, $count );
+		}
 
 		$capacity = (int) $config['box']['capacity'];
 		if ( 'fixed' === $config['type'] ) {
@@ -135,6 +138,30 @@ final class Box_Rules {
 			$parents[ $parent ] = true;
 		}
 		return $count > 1 + (int) $config['fbt']['max'] ? 'over_capacity' : null;
+	}
+
+	/**
+	 * A quiz result takes each product once (one option of a variable product), and at most the result size.
+	 * Which products belong to the result is the resolver's check: it needs the answers.
+	 *
+	 * @param array   $config Campaign config.
+	 * @param array[] $rows   Merged rows.
+	 * @param int     $count  Items in the rows.
+	 * @return string|null
+	 */
+	private static function check_quiz( array $config, array $rows, $count ) {
+		if ( $count > (int) $config['quiz']['size'] ) {
+			return 'over_capacity';
+		}
+		$parents = array();
+		foreach ( $rows as $row ) {
+			$parent = (int) $row['product_id'];
+			if ( (int) $row['qty'] > 1 || isset( $parents[ $parent ] ) ) {
+				return 'duplicate';
+			}
+			$parents[ $parent ] = true;
+		}
+		return null;
 	}
 
 	/**

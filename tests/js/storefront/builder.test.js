@@ -352,3 +352,34 @@ it( 'shows the headline and intro unless they are turned off', () => {
 	expect( second.container.querySelector( '.mmbb-hero__intro' ) ).toBeNull();
 	expect( second.container.querySelector( '.mmbb-hero' ) ).toBeTruthy();
 } );
+
+it( 'says why a product stops at its per-box limit while the box has room', () => {
+	const data = payload();
+	data.config.box.max_per_product = 2;
+	render( <Builder payload={ data } /> );
+	fireEvent.click( addButtons()[ 0 ] );
+	expect( screen.queryByText( 'Up to 2 per box' ) ).toBeNull();
+	fireEvent.click(
+		screen.getAllByRole( 'button', { name: 'Increase' } )[ 0 ]
+	);
+	expect( screen.getByText( 'Up to 2 per box' ) ).toBeTruthy();
+} );
+
+it( 'says One per box when a box takes one of each', () => {
+	const data = payload();
+	data.config.box.allow_duplicates = false;
+	render( <Builder payload={ data } /> );
+	fireEvent.click( addButtons()[ 0 ] );
+	expect( screen.getByText( 'One per box' ) ).toBeTruthy();
+} );
+
+it( 'shows no limit note once the whole box is full', () => {
+	const data = payload();
+	data.config.box.capacity = 2;
+	data.config.box.allow_duplicates = false;
+	data.config.tiers = [ { qty: 2, discount_type: 'percent', value: 10 } ];
+	render( <Builder payload={ data } /> );
+	fireEvent.click( addButtons()[ 0 ] );
+	fireEvent.click( addButtons()[ 0 ] );
+	expect( screen.queryByText( 'One per box' ) ).toBeNull();
+} );

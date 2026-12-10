@@ -67,7 +67,7 @@ final class Collector {
 							'properties' => array(
 								'event'       => array(
 									'type' => 'string',
-									'enum' => array( 'view', 'add_item', 'tier_reached' ),
+									'enum' => array( 'view', 'add_item', 'tier_reached', 'quiz_start', 'quiz_complete' ),
 								),
 								'campaign_id' => array(
 									'type'    => 'integer',
@@ -140,14 +140,20 @@ final class Collector {
 				$tiers = array( $campaign['config']['bundle']['qty'] );
 			} elseif ( 'curated' === $campaign['config']['type'] ) {
 				$tiers = range( 1, max( 1, count( $campaign['config']['products']['ids'] ) ) );
+			} elseif ( 'quiz' === $campaign['config']['type'] ) {
+				$tiers = range( 1, max( 1, (int) $campaign['config']['quiz']['size'] ) );
 			} else {
 				$tiers = array_column( 'fixed' === $campaign['config']['type'] ? $campaign['config']['sizes'] : $campaign['config']['tiers'], 'qty' );
 			}
 			if ( 'add_item' === $event['event'] && ! isset( $allowed[ $campaign_id ] ) ) {
-				// A frequently-bought-together box offers whatever the product page suggests, so any product is a valid item.
-				$allowed[ $campaign_id ] = 'fbt' === $campaign['config']['type'] ? true : array_flip( Box_Resolver::allowed_ids( $campaign['config'] ) );
+				// A frequently-bought-together box offers whatever the product page suggests, and a quiz whatever its answers pick, so any product is a valid item.
+				$allowed[ $campaign_id ] = in_array( $campaign['config']['type'], array( 'fbt', 'quiz' ), true ) ? true : array_flip( Box_Resolver::allowed_ids( $campaign['config'] ) );
 			}
 			if ( ( 'add_item' === $event['event'] && ! self::is_known_item( $allowed[ $campaign_id ], $product ) ) || ( 'tier_reached' === $event['event'] && ! in_array( $qty, $tiers, true ) ) ) {
+				return new \WP_Error( 'mmbb_invalid_event', __( 'The event does not belong to this campaign.', 'productboxes-mix-and-match-box-builder' ), array( 'status' => 400 ) );
+			}
+			// Quiz events only make sense for a quiz.
+			if ( in_array( $event['event'], array( 'quiz_start', 'quiz_complete' ), true ) && 'quiz' !== $campaign['config']['type'] ) {
 				return new \WP_Error( 'mmbb_invalid_event', __( 'The event does not belong to this campaign.', 'productboxes-mix-and-match-box-builder' ), array( 'status' => 400 ) );
 			}
 			$validated[] = array(

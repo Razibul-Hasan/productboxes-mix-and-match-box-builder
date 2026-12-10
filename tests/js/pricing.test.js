@@ -10,6 +10,7 @@ describe( 'shared pricing engine', () => {
 			'curated',
 			'fbt',
 			'fixed',
+			'quiz',
 			'tiered',
 		] );
 	} );

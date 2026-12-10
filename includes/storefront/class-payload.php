@@ -107,6 +107,11 @@ final class Payload {
 				'addUrl'  => $endpoints['add_box'],
 				'cartUrl' => wc_get_cart_url(),
 			);
+			if ( 'quiz' === $config['type'] ) {
+				// The quiz result is fetched per set of answers, with its own nonce.
+				$payload['cart']['quizResultUrl'] = Quiz_Result::endpoint();
+				$payload['cart']['quizNonce']     = wp_create_nonce( Quiz_Result::NONCE_ACTION );
+			}
 			$payload['edit'] = self::edit_box( $campaign );
 			if ( \MixMax\BoxBuilder\Analytics\Collector::enabled() ) {
 				$payload['tracking'] = array(
@@ -143,6 +148,7 @@ final class Payload {
 					'max'    => (int) $config['fbt']['max'],
 					'title'  => (string) $config['fbt']['title'],
 				),
+				'quiz'     => self::quiz( $config ),
 				'extras'   => $config['extras'],
 				'design'   => $design,
 				'caps'     => (object) $config['products']['caps'],
@@ -182,15 +188,37 @@ final class Payload {
 				return $id;
 			}
 		}
-		foreach ( wc_get_products(
+		// Any in-stock simple product will do, but not a box's own container product: every live box
+		// has one, they are the newest products, and none of them can carry add-ons.
+		// phpcs:disable WordPress.DB.SlowDBQuery -- Editor preview only, capped at a few rows.
+		$fallback = get_posts(
 			array(
-				'status'       => 'publish',
-				'type'         => array( 'simple' ),
-				'stock_status' => 'instock',
-				'limit'        => 5,
-				'return'       => 'ids',
+				'post_type'      => 'product',
+				'post_status'    => 'publish',
+				'posts_per_page' => 10,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'tax_query'      => array(
+					array(
+						'taxonomy' => 'product_type',
+						'field'    => 'slug',
+						'terms'    => 'simple',
+					),
+				),
+				'meta_query'     => array(
+					array(
+						'key'   => '_stock_status',
+						'value' => 'instock',
+					),
+					array(
+						'key'     => Container_Products::META,
+						'compare' => 'NOT EXISTS',
+					),
+				),
 			)
-		) as $id ) {
+		);
+		// phpcs:enable WordPress.DB.SlowDBQuery
+		foreach ( $fallback as $id ) {
 			if ( Fbt_Suggestions::is_usable_anchor( $id ) ) {
 				return (int) $id;
 			}
@@ -223,6 +251,98 @@ final class Payload {
 			'required'      => Box_Resolver::curated_required( $config, $rows ),
 			'set_size'      => count( $rows ),
 		);
+	}
+
+	/**
+	 * A quiz's public part: the questions a shopper is asked, the size of the result and its discount.
+	 * Which products the answers pick, and the pins and the fallback, stay on the server.
+	 *
+	 * @param array $config Campaign config.
+	 * @return array { questions: array[], size, intro, discount_type, value }.
+	 */
+	private static function quiz( array $config ) {
+		$quiz      = $config['quiz'];
+		$questions = array();
+		if ( 'quiz' === $config['type'] ) {
+			foreach ( Config::active_questions( $quiz ) as $question ) {
+				$answers = array();
+				foreach ( $question['answers'] as $answer ) {
+					$answers[] = array(
+						'id'    => $answer['id'],
+						'label' => $answer['label'],
+						'image' => self::answer_image( (int) $answer['image_id'], $answer['label'] ),
+					);
+				}
+				$questions[] = array(
+					'id'      => $question['id'],
+					'text'    => $question['text'],
+					'answers' => $answers,
+				);
+			}
+		}
+		return array(
+			'questions'     => $questions,
+			'size'          => (int) $quiz['size'],
+			'intro'         => (string) $quiz['intro'],
+			'discount_type' => $quiz['discount_type'],
+			'value'         => $quiz['value'],
+		);
+	}
+
+	/**
+	 * The picture of a quiz answer, shaped like a product image.
+	 *
+	 * @param int    $image_id Attachment id; 0 for none.
+	 * @param string $label    Answer label, used when the picture has no alt text.
+	 * @return array|null { src, srcset, sizes, alt }.
+	 */
+	private static function answer_image( $image_id, $label ) {
+		if ( $image_id < 1 ) {
+			return null;
+		}
+		$src = wp_get_attachment_image_url( $image_id, 'medium' );
+		if ( ! $src ) {
+			return null;
+		}
+		$srcset = wp_get_attachment_image_srcset( $image_id, 'medium' );
+		$alt    = trim( (string) get_post_meta( $image_id, '_wp_attachment_image_alt', true ) );
+		return array(
+			'src'    => $src,
+			'srcset' => $srcset ? $srcset : '',
+			'sizes'  => '(max-width: 760px) 50vw, 240px',
+			'alt'    => '' !== $alt ? $alt : $label,
+		);
+	}
+
+	/**
+	 * The rows of a quiz result, shaped like the builder's products. Each row also carries the product page address.
+	 *
+	 * @param int[] $ids Product or variation ids, best first.
+	 * @return array[]
+	 */
+	public static function quiz_rows( array $ids ) {
+		$settings  = Settings::all();
+		$low       = isset( $settings['low_stock'] ) && is_array( $settings['low_stock'] ) ? $settings['low_stock'] : array();
+		$threshold = ! empty( $low['enabled'] ) ? max( 1, (int) $low['threshold'] ) : 0;
+		$decimal   = wc_get_price_decimals();
+		self::prime_caches( $ids );
+
+		$rows = array();
+		foreach ( $ids as $id ) {
+			$product = wc_get_product( $id );
+			if ( ! $product instanceof \WC_Product ) {
+				continue;
+			}
+			$is_variation  = $product->is_type( 'variation' );
+			$row           = array(
+				'product_id'   => $is_variation ? (int) $product->get_parent_id() : (int) $product->get_id(),
+				'variation_id' => $is_variation ? (int) $product->get_id() : 0,
+			);
+			$shaped        = self::product_row( $product, $row, $threshold, $decimal );
+			$shaped['url'] = (string) get_permalink( $row['product_id'] );
+			$rows[]        = $shaped;
+		}
+		return $rows;
 	}
 
 	/**
@@ -407,6 +527,10 @@ final class Payload {
 		if ( 'fbt' === $config['type'] ) {
 			return self::resolve_fbt_products( $config, $threshold, $anchor );
 		}
+		if ( 'quiz' === $config['type'] ) {
+			// A quiz has no list to browse: its products are the answers' result (see Quiz_Result).
+			return array();
+		}
 		// Twice the cap leaves room for products that turn out not to be offerable.
 		$ids     = Box_Resolver::allowed_ids( $config, self::MAX_PRODUCTS * 2 );
 		$ranked  = array();
@@ -551,7 +675,7 @@ final class Payload {
 	 * @param int         $decimals  Price decimals.
 	 * @return array
 	 */
-	private static function product_row( \WC_Product $product, array $row, $threshold, $decimals ) {
+	public static function product_row( \WC_Product $product, array $row, $threshold, $decimals ) {
 		$is_variation = $row['variation_id'] > 0;
 		$parent       = $is_variation ? wc_get_product( $product->get_parent_id() ) : null;
 		$source       = $parent instanceof \WC_Product ? $parent : $product;

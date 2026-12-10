@@ -120,10 +120,12 @@ final class Template_Styles {
 			'--surface'               => $surface,
 			'--ink'                   => $text,
 			'--ink-muted'             => $muted,
-			'--max-strong'            => $savings,
+			// Savings text sits on the card. Gift's gold could not be read on its cream card.
+			'--max-strong'            => Colors::as_text( $savings, $surface ),
 			'--font-display'          => $head_font,
 			'--font-sans'             => $body_font,
 		);
+		$vars = array_merge( $vars, self::dark_surface_vars( $surface, $on_surface, $accent ) );
 
 		return array(
 			'template' => $template,
@@ -189,6 +191,40 @@ final class Template_Styles {
 		}
 		$ink = Colors::ink_on( $back, '#111111', '#ffffff' );
 		return '' === $strong ? $ink : Colors::mix( Colors::normalize_hex( $strong ), Colors::normalize_hex( $base ), 0.72 );
+	}
+
+	/**
+	 * Secondary surface tokens for a dark card colour.
+	 *
+	 * The base tokens (hover rows, sunken wells, hairlines, brand badges) are light. A dark
+	 * template or a dark merchant surface would otherwise show near-white rows under light
+	 * text, so they are derived from the card and its text instead. Light surfaces keep the
+	 * base tokens unchanged.
+	 *
+	 * @param string $surface    Card colour.
+	 * @param string $on_surface Text colour on the card.
+	 * @param string $accent     Accent colour.
+	 * @return array<string, string>
+	 */
+	private static function dark_surface_vars( $surface, $on_surface, $accent ) {
+		$card = Colors::normalize_hex( $surface );
+		$ink  = Colors::normalize_hex( $on_surface );
+		if ( '' === $card || '' === $ink || '#ffffff' !== Colors::ink_on( $card, '#111111', '#ffffff' ) ) {
+			return array();
+		}
+		$vars = array(
+			'--surface-sunken' => Colors::mix( $ink, $card, 0.06 ),
+			'--surface-hover'  => Colors::mix( $ink, $card, 0.08 ),
+			'--surface-strong' => Colors::mix( $ink, $card, 0.1 ),
+			'--line'           => Colors::mix( $ink, $card, 0.14 ),
+			'--line-strong'    => Colors::mix( $ink, $card, 0.45 ),
+			'--ink-subtle'     => Colors::mix( $ink, $card, 0.62 ),
+		);
+		$hex  = Colors::normalize_hex( $accent );
+		if ( '' !== $hex ) {
+			$vars['--max-soft'] = Colors::mix( $hex, $card, 0.22 );
+		}
+		return $vars;
 	}
 
 	/**

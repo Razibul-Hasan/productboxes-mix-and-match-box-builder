@@ -380,6 +380,24 @@ class FbtTest extends \WP_UnitTestCase {
 		$this->assertSame( $this->products[1]->get_id(), $again['products'][0]['id'] );
 	}
 
+	/**
+	 * With no product pages picked yet, the editor's preview borrows a real product, never a
+	 * box's container product, however many of those are newer.
+	 */
+	public function test_the_preview_skips_container_products() {
+		$config                   = Campaign_Repository::defaults();
+		$config['type']           = 'fbt';
+		$config['fbt']['anchors'] = array();
+		foreach ( range( 1, 6 ) as $n ) {
+			update_post_meta( $this->simple( 'Box container ' . $n )->get_id(), '_mmbb_campaign_id', 9000 + $n );
+		}
+
+		$anchor = Payload::fbt_anchor( $config, array(), true );
+		$this->assertGreaterThan( 0, $anchor );
+		$this->assertSame( '', get_post_meta( $anchor, '_mmbb_campaign_id', true ) );
+		$this->assertSame( 0, Payload::fbt_anchor( $config, array(), false ), 'Shoppers never get a borrowed product.' );
+	}
+
 	/** The page item and its suggestions are added as one box, at the tier price. */
 	public function test_a_box_is_added_with_its_anchor() {
 		$result = $this->add();

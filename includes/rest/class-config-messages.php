@@ -53,6 +53,10 @@ final class Config_Messages {
 				return __( 'Pick at least one product page to show this on.', 'productboxes-mix-and-match-box-builder' );
 			case 'fbt_no_suggestions':
 				return __( 'Pick the products to suggest, or let the plugin choose them for you.', 'productboxes-mix-and-match-box-builder' );
+			case 'quiz_no_questions':
+				return __( 'Add at least one question with a title and two answers.', 'productboxes-mix-and-match-box-builder' );
+			case 'quiz_answer_label':
+				return __( 'Give every answer a label.', 'productboxes-mix-and-match-box-builder' );
 			case 'qty_not_ascending':
 				return __( 'Each tier needs more items than the one before it.', 'productboxes-mix-and-match-box-builder' );
 			case 'qty_over_capacity':

@@ -140,6 +140,26 @@ final class Publisher {
 	}
 
 	/**
+	 * WooCommerce's own pages. A box at the top of the cart or checkout gets in the way of
+	 * paying, and the shop page shows the product archive, not its own content.
+	 *
+	 * @return int[] Page ids that are set.
+	 */
+	public static function store_pages() {
+		if ( ! function_exists( 'wc_get_page_id' ) ) {
+			return array();
+		}
+		$ids = array();
+		foreach ( array( 'shop', 'cart', 'checkout', 'myaccount' ) as $name ) {
+			$id = (int) wc_get_page_id( $name );
+			if ( $id > 0 ) {
+				$ids[] = $id;
+			}
+		}
+		return $ids;
+	}
+
+	/**
 	 * Put the builder first on a page you already have: the block for block content,
 	 * the shortcode for classic content.
 	 *
@@ -151,6 +171,9 @@ final class Publisher {
 		$page = get_post( $page_id );
 		if ( ! $page || 'page' !== $page->post_type || 'trash' === $page->post_status ) {
 			return new \WP_Error( 'mmbb_invalid_page', __( 'Choose an existing page for the builder.', 'productboxes-mix-and-match-box-builder' ), array( 'status' => 400 ) );
+		}
+		if ( in_array( (int) $page->ID, self::store_pages(), true ) ) {
+			return new \WP_Error( 'mmbb_store_page', __( 'Pick a page of your own. The shop, cart, checkout and account pages belong to WooCommerce.', 'productboxes-mix-and-match-box-builder' ), array( 'status' => 400 ) );
 		}
 		if ( ! current_user_can( 'edit_pages' ) || ! current_user_can( 'edit_post', $page->ID ) ) {
 			return new \WP_Error( 'mmbb_cannot_edit_page', __( 'You are not allowed to edit that page.', 'productboxes-mix-and-match-box-builder' ), array( 'status' => 403 ) );

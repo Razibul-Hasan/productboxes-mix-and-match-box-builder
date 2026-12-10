@@ -18,12 +18,16 @@ use MixMax\BoxBuilder\Campaigns\Status;
 use MixMax\BoxBuilder\Campaigns\Templates;
 use MixMax\BoxBuilder\Storefront\Payload;
 use MixMax\BoxBuilder\Storefront\Preview;
+use MixMax\BoxBuilder\Storefront\Quiz_Result;
 
 /** List, create, edit, duplicate, publish, preview and bulk-edit campaigns. */
 final class Campaigns_Controller extends Base_Controller {
-	const BULK_ACTIONS = array( 'pause', 'resume', 'duplicate', 'delete' );
-	const PLACEMENTS   = array( 'new_page', 'existing_page', 'none' );
-	const MAX_BULK     = 100;
+	const BULK_ACTIONS = array( 'pause', 'resume', 'duplicate', 'delete', 'restore', 'delete_forever' );
+
+	/** Bulk actions that work on campaigns in the trash, and only on those. */
+	const TRASH_ACTIONS = array( 'restore', 'delete_forever' );
+	const PLACEMENTS    = array( 'new_page', 'existing_page', 'none' );
+	const MAX_BULK      = 100;
 
 	/**
 	 * Route base.
@@ -163,6 +167,18 @@ final class Campaigns_Controller extends Base_Controller {
 
 		register_rest_route(
 			$this->namespace,
+			'/' . $this->rest_base . '/trash',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::DELETABLE,
+					'callback'            => array( $this, 'empty_trash' ),
+					'permission_callback' => $permission,
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base . '/(?P<id>\d+)/duplicate',
 			array(
 				'args'   => $id_arg,
@@ -248,6 +264,51 @@ final class Campaigns_Controller extends Base_Controller {
 				'schema' => array( $this, 'get_preview_schema' ),
 			)
 		);
+
+		// The editor's quiz preview: the result for a draft quiz and a set of answers. Nothing is stored or cached.
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/quiz-preview',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'quiz_preview' ),
+					'permission_callback' => $permission,
+					'args'                => array(
+						'config'  => array(
+							'description' => __( 'Draft quiz config. Sanitized like a save, never stored.', 'productboxes-mix-and-match-box-builder' ),
+							'type'        => 'object',
+							'required'    => true,
+						),
+						'answers' => array(
+							'description' => __( 'One answer id per question, in order.', 'productboxes-mix-and-match-box-builder' ),
+							'type'        => 'array',
+							'items'       => array( 'type' => 'string' ),
+							'maxItems'    => Config::QUIZ_MAX_QUESTIONS,
+							'default'     => array(),
+						),
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Preview the result of a draft quiz for a set of answers.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error { products, set_size }.
+	 */
+	public function quiz_preview( $request ) {
+		$config = Config::sanitize( $request['config'], Campaign_Repository::defaults() );
+		if ( 'quiz' !== $config['type'] ) {
+			return $this->error( 'mmbb_not_a_quiz', __( 'This box is not a quiz.', 'productboxes-mix-and-match-box-builder' ), 400 );
+		}
+		$result = Quiz_Result::build( $config, Quiz_Result::read_answers( $request['answers'] ), 0 );
+		if ( null === $result ) {
+			return $this->error( 'mmbb_quiz_answers', __( 'Pick one answer for every question.', 'productboxes-mix-and-match-box-builder' ), 400 );
+		}
+		return rest_ensure_response( $result );
 	}
 
 	/**
@@ -259,9 +320,9 @@ final class Campaigns_Controller extends Base_Controller {
 		return array_merge(
 			array(
 				'status'  => array(
-					'description' => __( 'Computed status to show. "live" is active plus ending soon.', 'productboxes-mix-and-match-box-builder' ),
+					'description' => __( 'Computed status to show. "live" is active plus ending soon; "trash" lists the trash.', 'productboxes-mix-and-match-box-builder' ),
 					'type'        => 'string',
-					'enum'        => array_merge( array( 'all', 'live' ), Status::all() ),
+					'enum'        => array_merge( array( 'all', 'live', 'trash' ), Status::all() ),
 					'default'     => 'all',
 				),
 				'search'  => array(
@@ -324,10 +385,11 @@ final class Campaigns_Controller extends Base_Controller {
 
 		$response = rest_ensure_response(
 			array(
-				'items'  => $items,
-				'total'  => $result['total'],
-				'pages'  => $result['pages'],
-				'counts' => $result['counts'],
+				'items'      => $items,
+				'total'      => $result['total'],
+				'pages'      => $result['pages'],
+				'counts'     => $result['counts'],
+				'trash_days' => Campaign_Repository::trash_days(),
 			)
 		);
 		return $this->with_paging( $response, $result['total'], $result['pages'] );
@@ -519,6 +581,15 @@ final class Campaigns_Controller extends Base_Controller {
 	}
 
 	/**
+	 * Delete every campaign in the trash for good.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public function empty_trash() {
+		return rest_ensure_response( array( 'deleted' => $this->repo->empty_trash() ) );
+	}
+
+	/**
 	 * Apply one action to several campaigns. Each id gets its own result.
 	 *
 	 * @param \WP_REST_Request $request Request.
@@ -528,12 +599,22 @@ final class Campaigns_Controller extends Base_Controller {
 		$action  = $request['action'];
 		$results = array();
 
+		$in_trash = in_array( $action, self::TRASH_ACTIONS, true );
+
 		foreach ( array_unique( array_map( 'absint', (array) $request['ids'] ) ) as $id ) {
-			if ( ! $this->repo->find( $id ) ) {
+			if ( $in_trash && ! $this->repo->find_trashed( $id ) ) {
+				$results[] = $this->bulk_result( $id, new \WP_Error( 'mmbb_not_in_trash', __( 'That box is not in the trash.', 'productboxes-mix-and-match-box-builder' ) ) );
+				continue;
+			}
+			if ( ! $in_trash && ! $this->repo->find( $id ) ) {
 				$results[] = $this->bulk_result( $id, new \WP_Error( 'mmbb_not_found', __( 'Campaign not found.', 'productboxes-mix-and-match-box-builder' ) ) );
 				continue;
 			}
-			if ( 'delete' === $action ) {
+			if ( 'delete_forever' === $action ) {
+				$outcome = $this->repo->delete( $id, true )
+					? true
+					: new \WP_Error( 'mmbb_delete_failed', __( 'The campaign could not be deleted.', 'productboxes-mix-and-match-box-builder' ) );
+			} elseif ( 'delete' === $action ) {
 				$outcome = $this->repo->delete( $id )
 					? true
 					: new \WP_Error( 'mmbb_delete_failed', __( 'The campaign could not be deleted.', 'productboxes-mix-and-match-box-builder' ) );
@@ -675,7 +756,7 @@ final class Campaigns_Controller extends Base_Controller {
 			'post_status' => array(
 				'description' => __( 'Stored post status.', 'productboxes-mix-and-match-box-builder' ),
 				'type'        => 'string',
-				'enum'        => array( 'draft', 'publish' ),
+				'enum'        => array( 'draft', 'publish', 'trash' ),
 				'context'     => array( 'view', 'edit' ),
 				'readonly'    => true,
 			),
@@ -752,6 +833,20 @@ final class Campaigns_Controller extends Base_Controller {
 				'context'     => array( 'view', 'edit' ),
 				'readonly'    => true,
 			),
+			'trashed'     => array(
+				'description' => __( 'Moved to the trash, UTC. Null when it is not in the trash.', 'productboxes-mix-and-match-box-builder' ),
+				'type'        => array( 'string', 'null' ),
+				'format'      => 'date-time',
+				'context'     => array( 'view', 'edit' ),
+				'readonly'    => true,
+			),
+			'purge_date'  => array(
+				'description' => __( 'When WordPress deletes it from the trash for good, UTC. Null when it is not in the trash.', 'productboxes-mix-and-match-box-builder' ),
+				'type'        => array( 'string', 'null' ),
+				'format'      => 'date-time',
+				'context'     => array( 'view', 'edit' ),
+				'readonly'    => true,
+			),
 		);
 	}
 
@@ -805,6 +900,10 @@ final class Campaigns_Controller extends Base_Controller {
 			'preview_url' => Preview::url( $campaign, false, $page ? $page : false ),
 			'created'     => $campaign['created'],
 			'modified'    => $campaign['modified'],
+			'trashed'     => $campaign['trashed'],
+			'purge_date'  => $campaign['trashed']
+				? gmdate( 'c', strtotime( $campaign['trashed'] ) + Campaign_Repository::trash_days() * DAY_IN_SECONDS )
+				: null,
 		);
 	}
 

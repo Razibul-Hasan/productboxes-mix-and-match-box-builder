@@ -62,6 +62,10 @@ final class Box_Text {
 				'message' => __( 'This offer belongs to a different product page.', 'productboxes-mix-and-match-box-builder' ),
 				'status'  => 400,
 			),
+			'quiz_answers'         => array(
+				'message' => __( 'Those quiz answers are not valid. Please answer every question again.', 'productboxes-mix-and-match-box-builder' ),
+				'status'  => 400,
+			),
 			'wrong_count'          => array(
 				'message' => __( 'Fill every slot in the box.', 'productboxes-mix-and-match-box-builder' ),
 				'status'  => 400,
@@ -144,6 +148,16 @@ final class Box_Text {
 			$parts[] = sprintf( _x( '%1$d × %2$s', 'box item line', 'productboxes-mix-and-match-box-builder' ), (int) $item['qty'], $name );
 		}
 		return $parts;
+	}
+
+	/**
+	 * "Cosmetics · Bone · Mid": the answers a shopper gave to a quiz.
+	 *
+	 * @param string[] $labels Answer labels, one per question.
+	 * @return string
+	 */
+	public static function answers( array $labels ) {
+		return implode( ' · ', array_map( 'strval', $labels ) );
 	}
 
 	/**

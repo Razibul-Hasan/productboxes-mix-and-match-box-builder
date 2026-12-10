@@ -55,8 +55,10 @@ final class Renderer {
 		);
 		if ( 'fbt' === $campaign['config']['type'] ) {
 			// Off its product pages, or with nothing to suggest, the box shows nothing at all (not even to managers).
+			// The editor's preview always prints it: with no product to show it on, the block says so there,
+			// and the editor is not left waiting for a box that never loads.
 			$anchor = Payload::fbt_anchor( $campaign['config'], $view, $preview );
-			if ( $anchor < 1 || ( ! $preview && empty( Fbt_Suggestions::suggestions( $campaign['config'], $anchor ) ) ) ) {
+			if ( ! $preview && ( $anchor < 1 || empty( Fbt_Suggestions::suggestions( $campaign['config'], $anchor ) ) ) ) {
 				return '';
 			}
 			$args['anchor'] = $anchor;

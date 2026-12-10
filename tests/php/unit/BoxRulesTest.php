@@ -246,4 +246,29 @@ class BoxRulesTest extends TestCase {
 		$this->assertSame( 'duplicate', Box_Rules::check( $config, array( $row( 1 ), $row( 2, 0, 2 ) ) ) );
 		$this->assertSame( 'duplicate', Box_Rules::check( $config, array( $row( 3, 31 ), $row( 3, 32 ) ) ), 'Two options of one product.' );
 	}
+
+	/** A quiz result takes each product once, and at most the result size. */
+	public function test_a_quiz_result_takes_each_product_once_up_to_its_size() {
+		$config = $this->config(
+			array(),
+			array(),
+			array(
+				'type' => 'quiz',
+				'quiz' => array( 'size' => 3 ),
+			)
+		);
+		$row    = static function ( $product_id, $variation_id = 0, $qty = 1 ) {
+			return array(
+				'product_id'   => $product_id,
+				'variation_id' => $variation_id,
+				'qty'          => $qty,
+			);
+		};
+
+		$this->assertNull( Box_Rules::check( $config, array( $row( 1 ), $row( 2 ), $row( 3, 31 ) ) ) );
+		$this->assertNull( Box_Rules::check( $config, array( $row( 2 ) ) ), 'A part of the result passes.' );
+		$this->assertSame( 'over_capacity', Box_Rules::check( $config, array( $row( 1 ), $row( 2 ), $row( 3 ), $row( 4 ) ) ) );
+		$this->assertSame( 'duplicate', Box_Rules::check( $config, array( $row( 1, 0, 2 ) ) ) );
+		$this->assertSame( 'duplicate', Box_Rules::check( $config, array( $row( 3, 31 ), $row( 3, 32 ) ) ), 'Two options of one product.' );
+	}
 }

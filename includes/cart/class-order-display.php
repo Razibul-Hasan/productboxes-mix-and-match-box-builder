@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 /** Format visible box metadata and apply email privacy preferences. */
 final class Order_Display {
 	/** Box meta types, in the order they are shown. Gift notes follow the gift message's email rules. */
-	const TYPES = array( 'discount', 'contents', 'gift_to', 'gift_from', 'gift', 'packing' );
+	const TYPES = array( 'discount', 'contents', 'answers', 'gift_to', 'gift_from', 'gift', 'packing' );
 
 	/**
 	 * The email currently rendering, or null outside an email order table.
@@ -27,6 +27,10 @@ final class Order_Display {
 	public function register() {
 		add_action( 'woocommerce_email_before_order_table', array( $this, 'begin_email' ), 1, 4 );
 		add_action( 'woocommerce_email_after_order_table', array( $this, 'end_email' ), 999, 4 );
+		// For email builders that render the order table without WooCommerce's hooks (see
+		// Compatibility\Plugins\Yaymail): same arguments as the two WooCommerce actions above.
+		add_action( 'mmbb_email_begin', array( $this, 'begin_email' ), 10, 4 );
+		add_action( 'mmbb_email_end', array( $this, 'end_email' ), 10, 4 );
 		add_filter( 'woocommerce_order_item_get_formatted_meta_data', array( $this, 'format_meta' ), 20, 2 );
 	}
 

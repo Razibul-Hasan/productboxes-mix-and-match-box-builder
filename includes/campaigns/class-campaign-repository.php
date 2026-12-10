@@ -41,13 +41,27 @@ final class Campaign_Repository {
 	}
 
 	/**
+	 * Load one campaign that is in the trash.
+	 *
+	 * @param int $id Campaign id.
+	 * @return array|null The campaign, with `trashed` set; null when it is not in the trash.
+	 */
+	public function find_trashed( $id ) {
+		$post = get_post( absint( $id ) );
+		if ( ! $post || Post_Type::NAME !== $post->post_type || 'trash' !== $post->post_status ) {
+			return null;
+		}
+		return $this->hydrate( $post );
+	}
+
+	/**
 	 * List campaigns.
 	 *
 	 * The computed status and type live outside SQL, so every campaign is loaded
 	 * and filtered here. Stores have a handful of campaigns, not thousands.
 	 *
-	 * @param array $args { status, search, type, orderby, order, page, per_page, metrics }. `status` may be `live` (active or ending soon). `orderby` may also be `revenue` or `conversion`, ranked by `metrics` (campaign id => { revenue, conversion }).
-	 * @return array { items, total, pages, counts }. `counts` ignores the status filter.
+	 * @param array $args { status, search, type, orderby, order, page, per_page, metrics }. `status` may be `live` (active or ending soon) or `trash`. `orderby` may also be `revenue` or `conversion`, ranked by `metrics` (campaign id => { revenue, conversion }).
+	 * @return array { items, total, pages, counts }. `counts` ignores the status filter; `all` leaves out the trash, which `trash` counts.
 	 */
 	public function query( array $args = array() ) {
 		$args = wp_parse_args(
@@ -83,16 +97,25 @@ final class Campaign_Repository {
 			$query_args['s'] = (string) $args['search'];
 		}
 
-		$matching = array();
-		foreach ( get_posts( $query_args ) as $post ) {
-			$campaign = $this->hydrate( $post );
-			if ( '' !== (string) $args['type'] && $campaign['config']['type'] !== $args['type'] ) {
-				continue;
+		$load = function ( array $query ) use ( $args ) {
+			$found = array();
+			foreach ( get_posts( $query ) as $post ) {
+				$campaign = $this->hydrate( $post );
+				if ( '' !== (string) $args['type'] && $campaign['config']['type'] !== $args['type'] ) {
+					continue;
+				}
+				$found[] = $campaign;
 			}
-			$matching[] = $campaign;
-		}
+			return $found;
+		};
 
-		$counts = array( 'all' => count( $matching ) );
+		$matching = $load( $query_args );
+		$trashed  = $load( array_merge( $query_args, array( 'post_status' => 'trash' ) ) );
+
+		$counts = array(
+			'all'   => count( $matching ),
+			'trash' => count( $trashed ),
+		);
 		foreach ( Status::all() as $status ) {
 			$counts[ $status ] = 0;
 		}
@@ -104,7 +127,9 @@ final class Campaign_Repository {
 			}
 		}
 
-		if ( '' !== (string) $args['status'] && 'all' !== $args['status'] ) {
+		if ( 'trash' === $args['status'] ) {
+			$matching = $trashed;
+		} elseif ( '' !== (string) $args['status'] && 'all' !== $args['status'] ) {
 			$matching = array_values(
 				array_filter(
 					$matching,
@@ -164,7 +189,7 @@ final class Campaign_Repository {
 		if ( null === $title || '' === trim( (string) $title ) ) {
 			$title = $template && 'blank' !== $template['id']
 				? $template['title']
-				: __( 'Untitled campaign', 'productboxes-mix-and-match-box-builder' );
+				: __( 'Untitled box', 'productboxes-mix-and-match-box-builder' );
 		}
 
 		$id = wp_insert_post(
@@ -350,6 +375,83 @@ final class Campaign_Repository {
 	}
 
 	/**
+	 * Take a campaign out of the trash, back to the status it had (draft or
+	 * published), with its container product. WordPress restores to draft by
+	 * default; a box the merchant trashed by mistake should come back as it was.
+	 *
+	 * The container comes back first: restoring a published campaign makes
+	 * Container_Products look for it, and it would build a new one while the
+	 * old one is still trashed.
+	 *
+	 * @param int $id Campaign id.
+	 * @return array|\WP_Error The restored campaign.
+	 */
+	public function restore( $id ) {
+		$campaign = $this->find_trashed( $id );
+		if ( ! $campaign ) {
+			return new \WP_Error( 'mmbb_not_in_trash', __( 'That box is not in the trash.', 'productboxes-mix-and-match-box-builder' ), array( 'status' => 404 ) );
+		}
+
+		$ids        = array( $campaign['id'] );
+		$product_id = $campaign['config']['container_product_id'];
+		if ( $product_id > 0 && 'trash' === get_post_status( $product_id ) && (int) get_post_meta( $product_id, '_mmbb_campaign_id', true ) === $campaign['id'] ) {
+			$ids[] = (int) $product_id;
+		}
+
+		$previous = static function ( $new_status, $post_id, $previous_status ) use ( $ids ) {
+			if ( in_array( (int) $post_id, $ids, true ) && in_array( $previous_status, array( 'draft', 'publish', 'private', 'pending' ), true ) ) {
+				return $previous_status;
+			}
+			return $new_status;
+		};
+		add_filter( 'wp_untrash_post_status', $previous, 10, 3 );
+		if ( isset( $ids[1] ) ) {
+			wp_untrash_post( $ids[1] );
+		}
+		$result = wp_untrash_post( $campaign['id'] );
+		remove_filter( 'wp_untrash_post_status', $previous, 10 );
+
+		if ( ! $result ) {
+			return new \WP_Error( 'mmbb_restore_failed', __( 'The box could not be restored.', 'productboxes-mix-and-match-box-builder' ) );
+		}
+		return $this->find( $campaign['id'] );
+	}
+
+	/**
+	 * Delete every campaign in the trash for good.
+	 *
+	 * @return int How many were deleted.
+	 */
+	public function empty_trash() {
+		$ids     = get_posts(
+			array(
+				'post_type'      => Post_Type::NAME,
+				'post_status'    => 'trash',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		$deleted = 0;
+		foreach ( $ids as $id ) {
+			if ( $this->delete( $id, true ) ) {
+				++$deleted;
+			}
+		}
+		return $deleted;
+	}
+
+	/**
+	 * Days a trashed campaign waits before WordPress deletes it for good. 0 means
+	 * the site has the trash turned off, so deleting is permanent right away.
+	 *
+	 * @return int
+	 */
+	public static function trash_days() {
+		return defined( 'EMPTY_TRASH_DAYS' ) ? max( 0, (int) EMPTY_TRASH_DAYS ) : 30;
+	}
+
+	/**
 	 * Shape a post as a campaign.
 	 *
 	 * @param \WP_Post $post Campaign post.
@@ -375,7 +477,22 @@ final class Campaign_Repository {
 			'config'      => $config,
 			'created'     => get_post_time( 'c', true, $post ),
 			'modified'    => get_post_modified_time( 'c', true, $post ),
+			'trashed'     => self::trashed_at( $post ),
 		);
+	}
+
+	/**
+	 * When a trashed campaign went to the trash, from the time WordPress records.
+	 *
+	 * @param \WP_Post $post Campaign post.
+	 * @return string|null ISO 8601 in UTC, or null when it is not in the trash.
+	 */
+	private static function trashed_at( \WP_Post $post ) {
+		if ( 'trash' !== $post->post_status ) {
+			return null;
+		}
+		$time = (int) get_post_meta( $post->ID, '_wp_trash_meta_time', true );
+		return gmdate( 'c', $time > 0 ? $time : strtotime( $post->post_modified_gmt . ' UTC' ) );
 	}
 
 	/**

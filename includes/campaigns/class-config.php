@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * Money values (fixed amounts, box prices, fees) are store-currency numbers.
  */
 final class Config {
-	const TYPES            = array( 'tiered', 'fixed', 'bundle', 'curated', 'fbt' );
+	const TYPES            = array( 'tiered', 'fixed', 'bundle', 'curated', 'fbt', 'quiz' );
 	const DISCOUNT_TYPES   = array( 'percent', 'fixed_amount', 'box_price' );
 	const SIZE_TAGS        = array( '', 'popular', 'best_value' );
 	const SOURCES          = array( 'manual', 'category', 'tag' );
@@ -31,6 +31,7 @@ final class Config {
 	const FLOWS            = array( 'page', 'steps' );
 	const FBT_SOURCES      = array( 'auto', 'manual' );
 	const FBT_POSITIONS    = array( 'after', 'before' );
+	const QUIZ_DISCOUNTS   = array( 'percent', 'fixed_amount' );
 	const DESIGN_TEMPLATES = array( 'spotlight', 'clean', 'steps', 'gift', 'bold', 'pastel', 'editorial', 'night', 'split', 'compact' );
 	const DESIGN_FONTS     = array( '', 'theme', 'bricolage-grotesque', 'inter-tight', 'plus-jakarta-sans', 'fraunces', 'dm-sans', 'outfit', 'inter', 'space-grotesk', 'figtree', 'system' );
 	/** Discount ladder colours: the top step, the next step to unlock and the other steps. */
@@ -45,6 +46,17 @@ final class Config {
 	const MIN_FBT_MAX        = 2;
 	const MAX_FBT_MAX        = 4;
 	const FBT_TITLE_LENGTH   = 80;
+
+	/** Limits of a preference quiz. */
+	const QUIZ_MAX_QUESTIONS = 5;
+	const QUIZ_MAX_ANSWERS   = 6;
+	const QUIZ_MAX_SIZE      = 6;
+	const QUIZ_MAX_TERMS     = 20;
+	const QUIZ_MAX_FALLBACK  = 20;
+	const QUIZ_MAX_PINS      = 20;
+	const QUIZ_ID_LENGTH     = 20;
+	const QUIZ_TEXT_LENGTH   = 160;
+	const QUIZ_LABEL_LENGTH  = 60;
 
 	/** Maximum lengths of the free-text fields. */
 	const LENGTHS = array(
@@ -90,6 +102,16 @@ final class Config {
 				'max'      => 3,
 				'position' => 'after',
 				'title'    => '',
+			),
+			// Preference quiz: questions whose answers pick the products of one recommended set.
+			'quiz'                 => array(
+				'questions'     => array(),
+				'size'          => 3,
+				'fallback'      => array(),
+				'pins'          => array(),
+				'discount_type' => 'percent',
+				'value'         => 10,
+				'intro'         => '',
 			),
 			'products'             => array(
 				'source'   => 'manual',
@@ -264,6 +286,7 @@ final class Config {
 		$out['products']  = self::sanitize_products( self::section( $input, 'products' ), $base['products'], $capacity );
 		$out['curated']   = self::sanitize_curated( self::section( $input, 'curated' ), $base['curated'], $out['products']['ids'] );
 		$out['fbt']       = self::sanitize_fbt( self::section( $input, 'fbt' ), $base['fbt'] );
+		$out['quiz']      = self::sanitize_quiz( self::section( $input, 'quiz' ), $base['quiz'] );
 		$out['schedule']  = self::sanitize_schedule( self::section( $input, 'schedule' ), $base['schedule'] );
 		$out['extras']    = self::sanitize_extras( self::section( $input, 'extras' ), $base['extras'], $capacity );
 		$out['design']    = self::sanitize_design( self::section( $input, 'design' ), $base['design'] );
@@ -328,6 +351,10 @@ final class Config {
 			if ( empty( $config['tiers'] ) ) {
 				$add( 'tiers', 'tiers_required' );
 			}
+		} elseif ( 'quiz' === $config['type'] ) {
+			foreach ( self::validate_quiz( $config['quiz'] ) as $error ) {
+				$add( $error[0], $error[1] );
+			}
 		} elseif ( $config['bundle']['price'] <= 0 ) {
 			$add( 'bundle.price', 'price_required' );
 		}
@@ -350,9 +377,9 @@ final class Config {
 			}
 		}
 
-		// A frequently-bought-together box takes its products from the product page, so the product list is unused.
+		// A frequently-bought-together box takes its products from the product page, and a quiz from its answers, so the product list is unused.
 		$products = $config['products'];
-		if ( 'fbt' === $config['type'] ) {
+		if ( in_array( $config['type'], array( 'fbt', 'quiz' ), true ) ) {
 			$products['source'] = '';
 		}
 		if ( 'manual' === $products['source'] && empty( $products['ids'] ) ) {
@@ -378,6 +405,54 @@ final class Config {
 		}
 
 		return $errors;
+	}
+
+	/**
+	 * What stops a quiz going live.
+	 *
+	 * @param array $quiz Sanitized quiz section.
+	 * @return array[] List of { path, code }.
+	 */
+	private static function validate_quiz( array $quiz ) {
+		$errors = array();
+		if ( empty( self::active_questions( $quiz ) ) ) {
+			$errors[] = array( 'quiz.questions', 'quiz_no_questions' );
+		}
+		foreach ( $quiz['questions'] as $qi => $question ) {
+			foreach ( $question['answers'] as $ai => $answer ) {
+				if ( '' === $answer['label'] ) {
+					$errors[] = array( 'quiz.questions.' . $qi . '.answers.' . $ai . '.label', 'quiz_answer_label' );
+				}
+			}
+		}
+		if ( $quiz['value'] <= 0 ) {
+			$errors[] = array( 'quiz.value', 'discount_required' );
+		}
+		return $errors;
+	}
+
+	/**
+	 * The questions a shopper is asked: those with a text and at least two labelled answers.
+	 * Answers without a label are left out. The cart and the storefront both use this list.
+	 *
+	 * @param array $quiz Sanitized quiz section.
+	 * @return array[] Questions, re-indexed.
+	 */
+	public static function active_questions( array $quiz ) {
+		$active = array();
+		foreach ( $quiz['questions'] as $question ) {
+			$answers = array();
+			foreach ( $question['answers'] as $answer ) {
+				if ( '' !== $answer['label'] ) {
+					$answers[] = $answer;
+				}
+			}
+			if ( '' !== $question['text'] && count( $answers ) >= 2 ) {
+				$question['answers'] = $answers;
+				$active[]            = $question;
+			}
+		}
+		return $active;
 	}
 
 	/**
@@ -549,6 +624,150 @@ final class Config {
 			'position' => self::enum( self::pick( $in, 'position', $base['position'] ), self::FBT_POSITIONS, $base['position'] ),
 			'title'    => self::text( self::pick( $in, 'title', $base['title'] ), self::FBT_TITLE_LENGTH ),
 		);
+	}
+
+	/**
+	 * Sanitize the quiz: questions with their answers, the size of the result and its discount.
+	 *
+	 * @param array $in   Input section.
+	 * @param array $base Base section.
+	 * @return array { questions, size, fallback, pins, discount_type, value, intro }.
+	 */
+	private static function sanitize_quiz( array $in, array $base ) {
+		$type      = self::enum( self::pick( $in, 'discount_type', $base['discount_type'] ), self::QUIZ_DISCOUNTS, $base['discount_type'] );
+		$value     = self::pick( $in, 'value', $base['value'] );
+		$questions = self::quiz_questions( self::pick( $in, 'questions', $base['questions'] ) );
+
+		$answer_ids = array();
+		foreach ( $questions as $question ) {
+			foreach ( $question['answers'] as $answer ) {
+				$answer_ids[ $answer['id'] ] = true;
+			}
+		}
+
+		return array(
+			'questions'     => $questions,
+			'size'          => self::clamp_int( self::pick( $in, 'size', $base['size'] ), 1, self::QUIZ_MAX_SIZE ),
+			'fallback'      => self::id_list( self::pick( $in, 'fallback', $base['fallback'] ), self::QUIZ_MAX_FALLBACK ),
+			'pins'          => self::quiz_pins( self::pick( $in, 'pins', $base['pins'] ), $answer_ids ),
+			'discount_type' => $type,
+			'value'         => 'percent' === $type ? self::clamp_float( $value, 0, self::MAX_PERCENT ) : self::money( $value ),
+			'intro'         => self::text( self::pick( $in, 'intro', $base['intro'] ), self::QUIZ_TEXT_LENGTH ),
+		);
+	}
+
+	/**
+	 * Sanitize quiz questions and answers. Ids are kept when they are short, clean and unused,
+	 * and made up (q1, a1, ...) otherwise. Answer ids are unique across the whole quiz.
+	 *
+	 * @param mixed $rows Raw questions.
+	 * @return array[]
+	 */
+	private static function quiz_questions( $rows ) {
+		$questions   = array();
+		$question_id = array();
+		$answer_id   = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			if ( count( $questions ) >= self::QUIZ_MAX_QUESTIONS ) {
+				break;
+			}
+			$answers = array();
+			$raw     = isset( $row['answers'] ) && is_array( $row['answers'] ) ? $row['answers'] : array();
+			foreach ( $raw as $answer ) {
+				if ( ! is_array( $answer ) ) {
+					continue;
+				}
+				if ( count( $answers ) >= self::QUIZ_MAX_ANSWERS ) {
+					break;
+				}
+				$min = self::money( self::pick( $answer, 'price_min', 0 ) );
+				$max = self::money( self::pick( $answer, 'price_max', 0 ) );
+				if ( $max > 0 && $max < $min ) {
+					$swap = $min;
+					$min  = $max;
+					$max  = $swap;
+				}
+				$answers[] = array(
+					'id'        => self::quiz_id( self::pick( $answer, 'id', '' ), 'a', $answer_id ),
+					'label'     => self::text( self::pick( $answer, 'label', '' ), self::QUIZ_LABEL_LENGTH ),
+					'image_id'  => max( 0, (int) self::pick( $answer, 'image_id', 0 ) ),
+					'terms'     => self::id_list( self::pick( $answer, 'terms', array() ), self::QUIZ_MAX_TERMS ),
+					'price_min' => $min,
+					'price_max' => $max,
+				);
+			}
+			$questions[] = array(
+				'id'      => self::quiz_id( self::pick( $row, 'id', '' ), 'q', $question_id ),
+				'text'    => self::text( self::pick( $row, 'text', '' ), self::QUIZ_TEXT_LENGTH ),
+				'answers' => $answers,
+			);
+		}
+		return $questions;
+	}
+
+	/**
+	 * A short lowercase id, unique among the ids seen so far. A missing, unclean or repeated id becomes prefix + number.
+	 *
+	 * @param mixed  $value  Raw id.
+	 * @param string $prefix Prefix of a made-up id.
+	 * @param array  $seen   Ids used so far, by reference.
+	 * @return string
+	 */
+	private static function quiz_id( $value, $prefix, array &$seen ) {
+		$id = is_scalar( $value ) ? strtolower( preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $value ) ) : '';
+		$id = substr( (string) $id, 0, self::QUIZ_ID_LENGTH );
+		if ( '' === $id || isset( $seen[ $id ] ) ) {
+			$number = count( $seen ) + 1;
+			while ( isset( $seen[ $prefix . $number ] ) ) {
+				++$number;
+			}
+			$id = $prefix . $number;
+		}
+		$seen[ $id ] = true;
+		return $id;
+	}
+
+	/**
+	 * Sanitize quiz pins: an exact combination of answers and the products it shows. A pin that names an
+	 * unknown answer or no product is dropped, and a repeated combination keeps its first pin.
+	 *
+	 * @param mixed $rows       Raw pins.
+	 * @param array $answer_ids Known answer ids, as keys.
+	 * @return array[] List of { answers: string[], ids: int[] }.
+	 */
+	private static function quiz_pins( $rows, array $answer_ids ) {
+		$pins = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$answers = array();
+			foreach ( isset( $row['answers'] ) && is_array( $row['answers'] ) ? $row['answers'] : array() as $id ) {
+				$id = is_scalar( $id ) ? substr( strtolower( preg_replace( '/[^a-zA-Z0-9_-]/', '', (string) $id ) ), 0, self::QUIZ_ID_LENGTH ) : '';
+				if ( isset( $answer_ids[ $id ] ) ) {
+					$answers[ $id ] = $id;
+				}
+			}
+			$raw_count = isset( $row['answers'] ) && is_array( $row['answers'] ) ? count( $row['answers'] ) : 0;
+			$ids       = self::id_list( self::pick( $row, 'ids', array() ), self::QUIZ_MAX_SIZE );
+			if ( empty( $answers ) || count( $answers ) !== $raw_count || empty( $ids ) ) {
+				continue;
+			}
+			$answers = array_slice( array_values( $answers ), 0, self::QUIZ_MAX_QUESTIONS );
+			$combo   = $answers;
+			sort( $combo );
+			$key = implode( '|', $combo );
+			if ( ! isset( $pins[ $key ] ) ) {
+				$pins[ $key ] = array(
+					'answers' => $answers,
+					'ids'     => $ids,
+				);
+			}
+		}
+		return array_slice( array_values( $pins ), 0, self::QUIZ_MAX_PINS );
 	}
 
 	/**

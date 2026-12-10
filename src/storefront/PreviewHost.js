@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import {
 	acceptMessage,
 	PREVIEW_CONFIG,
 	PREVIEW_HEIGHT,
+	PREVIEW_QUIZ,
+	PREVIEW_QUIZ_RESULT,
 	PREVIEW_READY,
 } from '../shared/preview-bridge';
 import Builder from './Builder';
+import ProductPageFrame from './ProductPageFrame';
 
 /**
  * A key that changes when the box rules change, so the builder starts an empty
@@ -23,9 +26,13 @@ export function rulesKey( payload ) {
 		config.sizes,
 		config.bundle,
 		config.curated,
+		// A quiz starts over when its questions or its set change; copy and design changes keep the answers.
+		config.quiz && [ config.quiz.questions, config.quiz.size ],
 		( payload.products || [] ).map( ( p ) => p.id ),
 	] );
 }
+
+const QUIZ_WAIT_MS = 12000;
 
 // Put the payload's design variables on the builder wrapper, as the server did.
 function applyDesign( element, payload, previous ) {
@@ -62,6 +69,66 @@ export default function PreviewHost( { payload: initial, preview, element } ) {
 	const [ payload, setPayload ] = useState( initial );
 	const colorVars = useRef( initial.styleVars || initial.colors?.vars || {} );
 	const parent = window.parent;
+	const requests = useRef( 0 );
+
+	// A quiz result comes from the editor, which asks the server about the draft.
+	const quizResult = useCallback(
+		( answers ) =>
+			new Promise( ( resolve, reject ) => {
+				if ( ! parent || parent === window ) {
+					reject( new Error( '' ) );
+					return;
+				}
+				const requestId = ++requests.current;
+				const done = ( fn, value ) => {
+					window.clearTimeout( timer );
+					window.removeEventListener( 'message', onReply );
+					fn( value );
+				};
+				function onReply( event ) {
+					const data = acceptMessage( event, preview.origin, parent );
+					if (
+						! data ||
+						data.type !== PREVIEW_QUIZ_RESULT ||
+						data.requestId !== requestId
+					) {
+						return;
+					}
+					if ( data.error ) {
+						done( reject, new Error( String( data.error ) ) );
+					} else {
+						done( resolve, {
+							products: data.products,
+							set_size: data.set_size,
+						} );
+					}
+				}
+				const timer = window.setTimeout(
+					() =>
+						done(
+							reject,
+							new Error(
+								__(
+									'Results show on your live page.',
+									'productboxes-mix-and-match-box-builder'
+								)
+							)
+						),
+					QUIZ_WAIT_MS
+				);
+				window.addEventListener( 'message', onReply );
+				parent.postMessage(
+					{
+						type: PREVIEW_QUIZ,
+						boxId: Number( preview.boxId ),
+						requestId,
+						answers,
+					},
+					preview.origin
+				);
+			} ),
+		[ parent, preview.origin, preview.boxId ]
+	);
 
 	useEffect( () => {
 		const onMessage = ( event ) => {
@@ -123,6 +190,15 @@ export default function PreviewHost( { payload: initial, preview, element } ) {
 		return () => observer.disconnect();
 	}, [ parent, preview.origin ] );
 
+	const builder = (
+		<Builder
+			key={ rulesKey( payload ) }
+			payload={ payload }
+			preview
+			quizResult={ quizResult }
+		/>
+	);
+
 	return (
 		<>
 			<p className="mmbb-preview-note" role="note">
@@ -131,7 +207,13 @@ export default function PreviewHost( { payload: initial, preview, element } ) {
 					'productboxes-mix-and-match-box-builder'
 				) }
 			</p>
-			<Builder key={ rulesKey( payload ) } payload={ payload } preview />
+			{ payload.config?.type === 'fbt' ? (
+				<ProductPageFrame payload={ payload }>
+					{ builder }
+				</ProductPageFrame>
+			) : (
+				builder
+			) }
 		</>
 	);
 }

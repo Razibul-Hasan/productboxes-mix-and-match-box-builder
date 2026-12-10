@@ -477,17 +477,22 @@
 
 .mmbb-root .mmbb-tile__body { flex: 1; display: flex; flex-direction: column; gap: calc(var(--space-1) * 0.5); padding: var(--space-3) var(--space-4) 0; }
 
-.mmbb-root .mmbb-tile__name { margin: 0; color: var(--ink); font-size: 15px; line-height: 22px; font-weight: 650; }
+.mmbb-root .mmbb-tile__name { margin: 0; color: var(--ink); font-family: inherit; font-style: normal; text-transform: none; font-size: 15px; line-height: 22px; font-weight: 650; }
 
 .mmbb-root .mmbb-tile__meta { margin: 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
 
-.mmbb-root .mmbb-tile__price { display: flex; align-items: baseline; gap: var(--space-2); margin-top: calc(var(--space-1) * 1); color: var(--ink); font-size: 16px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mmbb-root .mmbb-tile__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-2); margin-top: calc(var(--space-1) * 1); color: var(--ink); font-size: 16px; line-height: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* On a narrow card the old price moves below; a currency symbol never leaves its amount. */
+.mmbb-root .mmbb-tile__price > * { white-space: nowrap; }
 
 .mmbb-root .mmbb-tile__price s { color: var(--ink-subtle); font-size: 14px; font-weight: 500; }
 
 .mmbb-root .mmbb-tile__stock { display: flex; align-items: center; gap: calc(var(--space-1) * 1); margin: calc(var(--space-1) * 0.5) 0 0; color: var(--max-strong); font-size: 13px; line-height: 18px; font-weight: 650; }
 
 .mmbb-root .mmbb-tile__action { padding: var(--space-3) var(--space-4) var(--space-4); }
+
+.mmbb-root .mmbb-tile__limit { margin: var(--space-2) 0 0; color: var(--ink-muted); font-size: 12px; line-height: 16px; text-align: center; }
 
 .mmbb-root .mmbb-tile.is-in-box .mmbb-stepper { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 

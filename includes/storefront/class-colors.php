@@ -244,6 +244,23 @@ final class Colors {
 	}
 
 	/**
+	 * A colour as readable text on a surface: unchanged when it already reads (4.5:1), otherwise
+	 * the same hue made darker or lighter.
+	 *
+	 * @param string $color   Wanted #rrggbb colour.
+	 * @param string $surface #rrggbb the text sits on.
+	 * @return string The colour as given when either value is not a hex colour.
+	 */
+	public static function as_text( $color, $surface ) {
+		$hex  = self::normalize_hex( $color );
+		$back = self::normalize_hex( $surface );
+		if ( '' === $hex || '' === $back || self::contrast( $hex, $back ) >= 4.5 ) {
+			return $color;
+		}
+		return self::readable_on( $hex, self::ink_on( $back, self::BLACK, self::WHITE ), 90, $back );
+	}
+
+	/**
 	 * The accent pushed toward black or white until it reads as text on the surface
 	 * (4.5:1), so pale accents such as yellow still give legible savings copy.
 	 *

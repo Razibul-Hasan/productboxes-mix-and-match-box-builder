@@ -64,10 +64,11 @@ final class Pricing {
 					'value'         => isset( $bundle['price'] ) ? $bundle['price'] : 0,
 				);
 			}
-		} elseif ( 'curated' === $type ) {
+		} elseif ( 'curated' === $type || 'quiz' === $type ) {
 			// One row per set item; the discount needs every item. A partial set is sold at full price.
+			// A quiz's set is its result, and its discount sits in the quiz section.
 			$set_size = isset( $options['set_size'] ) ? (int) $options['set_size'] : 0;
-			$curated  = isset( $config['curated'] ) ? $config['curated'] : array();
+			$curated  = isset( $config[ $type ] ) ? $config[ $type ] : array();
 			$full     = array(
 				'qty'           => $set_size,
 				'discount_type' => isset( $curated['discount_type'] ) ? $curated['discount_type'] : 'percent',

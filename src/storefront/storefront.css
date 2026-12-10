@@ -548,10 +548,17 @@
 /* ---------- Curated set ---------- */
 .mmbb-root .mmbb-curated {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+	/* Stacked by default: the set measures its own width and adds is-split when the photo fits beside the list. */
+	grid-template-columns: minmax(0, 1fr);
 	align-items: start;
-	gap: var(--space-8);
+	gap: var(--space-6);
 	min-width: 0;
+}
+
+.mmbb-root .mmbb-curated.is-split {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-8);
 }
 
 .mmbb-root .mmbb-curated.is-narrow {
@@ -559,9 +566,13 @@
 }
 
 .mmbb-root .mmbb-curated__stage {
+	margin: 0;
+}
+
+/* The photo follows the scroll only beside the list. Stacked above it, a sticky photo would cover the list. */
+.mmbb-root .mmbb-curated.is-split .mmbb-curated__stage {
 	position: sticky;
 	top: var(--space-4);
-	margin: 0;
 }
 
 .mmbb-root .mmbb-curated__image {
@@ -576,6 +587,11 @@
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
+}
+
+/* Stacked, a wide photo keeps the list close to the top. */
+.mmbb-root .mmbb-curated.is-stacked .mmbb-curated__image {
+	aspect-ratio: 16 / 9;
 }
 
 .mmbb-root .mmbb-curated__caption {
@@ -700,6 +716,7 @@
 	font-size: var(--title-sm-font-size);
 	line-height: var(--title-sm-line-height);
 	font-weight: var(--title-sm-font-weight);
+	overflow-wrap: anywhere;
 }
 
 .mmbb-root .mmbb-curated__meta {
@@ -825,9 +842,10 @@
 	min-height: 30px;
 }
 
+/* What the set saves, in the box's savings colour. */
 .mmbb-root .mmbb-curated__msg {
 	margin: 0;
-	color: var(--ink);
+	color: var(--max-strong);
 	font-size: var(--label-font-size);
 	line-height: var(--label-line-height);
 	font-weight: var(--label-font-weight);
@@ -903,6 +921,15 @@
 	min-width: 0;
 	color: inherit;
 	font-family: inherit;
+}
+
+/* Editor preview only: no product to show the suggestions on yet. */
+.mmbb-root .mmbb-fbt__empty {
+	margin: 0;
+	padding: var(--space-3);
+	border: 1px dashed currentcolor;
+	border-radius: 8px;
+	opacity: 0.75;
 }
 
 .mmbb-root .mmbb-fbt__title {
@@ -1011,10 +1038,12 @@
 	gap: var(--space-2) var(--space-4);
 }
 
+/* What the picks save, in the box's savings colour like the other box types. */
 .mmbb-root .mmbb-fbt__msg {
 	flex: 1 1 12em;
 	margin: 0;
-	color: inherit;
+	color: var(--max-strong);
+	font-weight: 600;
 	font-size: var(--body-sm-font-size);
 	line-height: var(--body-sm-line-height);
 }
@@ -1056,12 +1085,480 @@
 	margin-left: 0;
 }
 
+/* In a column the message's 12em basis became a height and left a gap above the total. */
+.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__msg {
+	flex: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
 
 	.mmbb-root .mmbb-fbt__row .mmbb-fbt__thumb,
 	.mmbb-root .mmbb-fbt__row .mmbb-fbt__info,
 	.mmbb-root .mmbb-fbt__row .mmbb-fbt__price {
 		transition: opacity 0.15s;
+	}
+}
+
+/* ---------- Preference quiz ---------- */
+.mmbb-root .mmbb-quiz {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-5);
+	min-width: 0;
+	padding: var(--space-6);
+	border: 1px solid var(--line);
+	border-radius: var(--mmbb-card-radius, var(--radius-xl));
+	background: var(--mmbb-surface, var(--surface));
+	box-shadow: var(--mmbb-card-shadow, var(--shadow-card));
+	color: var(--ink);
+}
+
+.mmbb-root .mmbb-quiz.is-narrow {
+	gap: var(--space-4);
+	padding: var(--space-4);
+}
+
+.mmbb-root .mmbb-quiz__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+}
+
+/* Back, the quiz name and "Question 1 of 3" sit together, left of the progress bar. */
+.mmbb-root .mmbb-quiz__where {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-4);
+	min-width: 0;
+}
+
+.mmbb-root .mmbb-quiz__back {
+	padding: 0;
+}
+
+.mmbb-root .mmbb-quiz__label {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 var(--space-2);
+	margin: 0;
+	color: var(--ink-muted);
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+}
+
+.mmbb-root .mmbb-quiz__progress {
+	display: flex;
+	gap: var(--space-1);
+	width: calc(var(--space-12) * 2);
+	max-width: 40%;
+}
+
+.mmbb-root .mmbb-quiz__seg {
+	flex: 1 1 0;
+	height: 3px;
+	border-radius: var(--radius-pill);
+	background: var(--line);
+}
+
+.mmbb-root .mmbb-quiz__seg.is-done {
+	background: var(--ink);
+}
+
+.mmbb-root .mmbb-quiz__question {
+	margin: 0;
+	font-size: var(--display-sm-font-size);
+	line-height: var(--display-sm-line-height);
+	font-weight: var(--display-sm-font-weight);
+	letter-spacing: var(--display-sm-letter-spacing);
+	overflow-wrap: anywhere;
+}
+
+.mmbb-root .mmbb-quiz__head .mmbb-quiz__question {
+	font-size: var(--title-md-font-size);
+	line-height: var(--title-md-line-height);
+	font-weight: var(--title-md-font-weight);
+	letter-spacing: normal;
+}
+
+.mmbb-root .mmbb-quiz__question:focus {
+	outline: none;
+}
+
+/* Answers: up to four to a row on a wide column, one or two on a narrow one. */
+.mmbb-root .mmbb-quiz__answers {
+	display: grid;
+	grid-template-columns: repeat(var(--mmbb-quiz-cols, 4), minmax(0, 1fr));
+	gap: var(--space-4);
+}
+
+.mmbb-root .mmbb-quiz.is-narrow .mmbb-quiz__answers {
+	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	gap: var(--space-3);
+}
+
+.mmbb-root .mmbb-quiz__card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	min-height: 44px;
+	margin: 0;
+	padding: var(--space-2);
+	border: 1px solid var(--line);
+	border-radius: var(--radius-lg);
+	background: var(--surface);
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.mmbb-root .mmbb-quiz__card:hover {
+	border-color: var(--line-strong);
+}
+
+.mmbb-root .mmbb-quiz__card:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.mmbb-root .mmbb-quiz__card.is-selected {
+	border-color: var(--ink);
+	box-shadow: 0 0 0 1px var(--ink);
+}
+
+.mmbb-root .mmbb-quiz__art {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var(--radius-md);
+	background: var(--surface-sunken);
+}
+
+.mmbb-root .mmbb-quiz__art img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.mmbb-root .mmbb-quiz__letter {
+	color: var(--ink-muted);
+	font-family: var(--font-display);
+	font-size: var(--display-sm-font-size);
+	line-height: 1;
+}
+
+.mmbb-root .mmbb-quiz__answer {
+	padding: 0 var(--space-1) var(--space-1);
+	font-size: var(--body-sm-font-size);
+	line-height: var(--body-sm-line-height);
+	overflow-wrap: anywhere;
+}
+
+/* A question with no pictures (a price range, say): text cards, not big first letters. */
+.mmbb-root .mmbb-quiz__card.is-plain {
+	justify-content: center;
+	min-height: 64px;
+	padding: var(--space-4);
+}
+
+.mmbb-root .mmbb-quiz__card.is-plain .mmbb-quiz__answer {
+	padding: 0;
+	font-size: var(--body-lg-font-size);
+	font-weight: 600;
+	line-height: var(--body-lg-line-height);
+}
+
+.mmbb-root .mmbb-quiz__foot {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
+}
+
+.mmbb-root .mmbb-quiz__intro {
+	flex: 1 1 14em;
+	margin: 0;
+	color: var(--ink-muted);
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+}
+
+.mmbb-root .mmbb-quiz__count {
+	color: var(--ink-muted);
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+	font-variant-numeric: tabular-nums;
+}
+
+.mmbb-root .mmbb-quiz__label .mmbb-quiz__count {
+	color: var(--ink);
+	font-weight: 600;
+}
+
+.mmbb-root .mmbb-quiz__link {
+	margin: 0;
+	padding: var(--space-2) 0;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	font-size: var(--body-sm-font-size);
+	line-height: var(--body-sm-line-height);
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.mmbb-root .mmbb-quiz__link:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+/* Result */
+.mmbb-root .mmbb-quiz__sub {
+	margin: calc(var(--space-2) * -1) 0 0;
+	color: var(--ink-muted);
+	font-size: var(--body-sm-font-size);
+	line-height: var(--body-sm-line-height);
+}
+
+.mmbb-root .mmbb-quiz__chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mmbb-root .mmbb-quiz__chips li {
+	margin: 0;
+}
+
+/* Each answer is a button that opens its question again. */
+.mmbb-root .mmbb-quiz__chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 32px;
+	margin: 0;
+	padding: var(--space-1) var(--space-3);
+	border: 1px solid transparent;
+	border-radius: var(--radius-pill);
+	background: var(--surface-sunken);
+	color: inherit;
+	font: inherit;
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+	cursor: pointer;
+}
+
+.mmbb-root .mmbb-quiz__chip:hover {
+	border-color: var(--line-strong);
+}
+
+.mmbb-root .mmbb-quiz__chip:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.mmbb-root .mmbb-quiz__chip-edit {
+	color: var(--ink-muted);
+	text-decoration: underline;
+}
+
+.mmbb-root .mmbb-quiz__list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: var(--space-5) var(--space-4);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mmbb-root .mmbb-quiz__item {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	min-width: 0;
+	margin: 0;
+}
+
+.mmbb-root .mmbb-quiz__thumb {
+	display: block;
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var(--radius-lg);
+	background: var(--surface-sunken);
+}
+
+.mmbb-root .mmbb-quiz__thumb img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.mmbb-root .mmbb-quiz__info {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.mmbb-root .mmbb-quiz__name {
+	color: inherit;
+	font-size: var(--body-sm-font-size);
+	line-height: var(--body-sm-line-height);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.mmbb-root a.mmbb-quiz__name {
+	text-decoration: none;
+}
+
+.mmbb-root a.mmbb-quiz__name:hover,
+.mmbb-root a.mmbb-quiz__name:focus-visible {
+	text-decoration: underline;
+}
+
+.mmbb-root .mmbb-quiz__blurb {
+	display: -webkit-box;
+	margin: 0;
+	overflow: hidden;
+	color: var(--ink-muted);
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+}
+
+.mmbb-root .mmbb-quiz__price {
+	font-size: var(--body-sm-font-size);
+	font-variant-numeric: tabular-nums;
+}
+
+.mmbb-root .mmbb-quiz__item.is-off .mmbb-quiz__thumb,
+.mmbb-root .mmbb-quiz__item.is-off .mmbb-quiz__name,
+.mmbb-root .mmbb-quiz__item.is-off .mmbb-quiz__blurb,
+.mmbb-root .mmbb-quiz__item.is-off .mmbb-quiz__price {
+	opacity: 0.6;
+}
+
+/* Loading: grey blocks where the rows will be. */
+.mmbb-root .mmbb-quiz__bone {
+	display: block;
+	height: var(--space-3);
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+}
+
+.mmbb-root .mmbb-quiz__bone.is-short {
+	width: 50%;
+}
+
+.mmbb-root .mmbb-quiz__item.is-skeleton .mmbb-quiz__thumb {
+	background: var(--surface-sunken);
+}
+
+.mmbb-root .mmbb-quiz__footer {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	padding-top: var(--space-4);
+	border-top: 1px solid var(--line);
+}
+
+.mmbb-root .mmbb-quiz__summary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-2) var(--space-4);
+	min-height: 30px;
+}
+
+/* What the set saves, in the box's savings colour. */
+.mmbb-root .mmbb-quiz__msg {
+	margin: 0;
+	color: var(--max-strong);
+	font-weight: 600;
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+}
+
+.mmbb-root .mmbb-quiz__cta {
+	align-self: flex-end;
+}
+
+.mmbb-root .mmbb-quiz__note {
+	margin: 0;
+	color: var(--ink-muted);
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+	text-align: center;
+}
+
+/* Phones: rows instead of cards, and the footer stays at the bottom of the screen. */
+.mmbb-root .mmbb-quiz.is-narrow .mmbb-quiz__list {
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+}
+
+.mmbb-root .mmbb-quiz__item.is-narrow {
+	display: grid;
+	grid-template-columns: 72px minmax(0, 1fr);
+	align-items: start;
+	gap: var(--space-3);
+}
+
+.mmbb-root .mmbb-quiz__item.is-narrow .mmbb-quiz__thumb {
+	width: 72px;
+	border-radius: var(--radius-md);
+}
+
+.mmbb-root .mmbb-quiz.is-narrow .mmbb-quiz__summary {
+	justify-content: space-between;
+}
+
+.mmbb-root .mmbb-quiz.is-narrow .mmbb-quiz__footer.is-sticky {
+	position: sticky;
+	bottom: 0;
+	z-index: 10;
+	margin: 0 calc(var(--space-4) * -1) calc(var(--space-4) * -1);
+	padding: var(--space-3) var(--space-4);
+	background: var(--mmbb-surface, var(--surface));
+	box-shadow: var(--shadow-bar);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+	.mmbb-root .mmbb-quiz__card {
+		transition: border-color 0.15s, box-shadow 0.15s;
+	}
+
+	.mmbb-root .mmbb-quiz__item .mmbb-quiz__thumb,
+	.mmbb-root .mmbb-quiz__item .mmbb-quiz__name,
+	.mmbb-root .mmbb-quiz__item .mmbb-quiz__blurb,
+	.mmbb-root .mmbb-quiz__item .mmbb-quiz__price {
+		transition: opacity 0.15s;
+	}
+
+	.mmbb-root .mmbb-quiz__list.is-loading .mmbb-quiz__thumb,
+	.mmbb-root .mmbb-quiz__list.is-loading .mmbb-quiz__bone {
+		animation: mmbb-quiz-pulse 1.2s ease-in-out infinite;
+	}
+
+	@keyframes mmbb-quiz-pulse {
+
+		50% {
+			opacity: 0.55;
+		}
 	}
 }
 
@@ -1158,6 +1655,143 @@
 	color: var(--warn);
 	font-size: 12px;
 	font-weight: 600;
+}
+
+/* Editor preview of add-ons: a product page drawn around the block, like WooCommerce's own. */
+.mmbb-root .mmbb-pdp {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	width: 100%;
+	max-width: 1080px;
+	margin-inline: auto;
+	color: var(--ink);
+}
+
+.mmbb-root .mmbb-pdp__caption {
+	margin: 0;
+	color: var(--ink-muted);
+	font-size: var(--caption-font-size);
+	line-height: var(--caption-line-height);
+}
+
+.mmbb-root .mmbb-pdp__grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	align-items: start;
+	gap: clamp(24px, 4vw, 56px);
+}
+
+.mmbb-root .mmbb-pdp__gallery {
+	position: sticky;
+	top: var(--space-4);
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var(--radius-md, 12px);
+	background: var(--surface-sunken);
+}
+
+.mmbb-root .mmbb-pdp__gallery img,
+.mmbb-root .mmbb-pdp__gallery svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.mmbb-root .mmbb-pdp__summary {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.mmbb-root .mmbb-price.mmbb-pdp__price {
+	align-self: flex-start;
+	justify-content: flex-start;
+}
+
+.mmbb-root .mmbb-pdp__meta {
+	color: var(--ink-muted);
+	font-size: var(--caption-font-size);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.mmbb-root .mmbb-pdp__name {
+	margin: 0;
+	font-size: clamp(24px, 3vw, 34px);
+	font-weight: 700;
+	line-height: 1.15;
+	overflow-wrap: anywhere;
+}
+
+/* Stands in for the product's description, which the preview doesn't load. */
+.mmbb-root .mmbb-pdp__desc {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding-block: var(--space-2);
+}
+
+.mmbb-root .mmbb-pdp__line {
+	display: block;
+	height: 10px;
+	border-radius: 5px;
+	background: var(--surface-sunken);
+}
+
+.mmbb-root .mmbb-pdp__line:nth-child(2) {
+	width: 92%;
+}
+
+.mmbb-root .mmbb-pdp__line:nth-child(3) {
+	width: 64%;
+}
+
+.mmbb-root .mmbb-pdp__form {
+	display: flex;
+	gap: var(--space-2);
+	padding-block: var(--space-2);
+}
+
+.mmbb-root .mmbb-pdp__qty,
+.mmbb-root .mmbb-pdp__cart {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 48px;
+	border-radius: var(--radius-sm, 6px);
+	font-weight: 600;
+}
+
+.mmbb-root .mmbb-pdp__qty {
+	width: 64px;
+	border: 1px solid var(--line);
+}
+
+.mmbb-root .mmbb-pdp__cart {
+	flex: 1;
+	max-width: 240px;
+	padding-inline: var(--space-4);
+	background: var(--ink);
+	color: var(--surface, #fff);
+}
+
+/* The block brings its own template card; on a product page it fills the summary column. */
+.mmbb-root .mmbb-pdp__summary > * {
+	max-width: 100%;
+}
+
+@media (max-width: 782px) {
+
+	.mmbb-root .mmbb-pdp__grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.mmbb-root .mmbb-pdp__gallery {
+		position: static;
+	}
 }
 
 /* Clean list is a centred column, so its preview note sits on that centre line, not hard left. */
@@ -1289,6 +1923,9 @@
 
 /* 02 Clean list: centred copy, segmented progress and restrained rows. */
 .mmbb-root .mmbb-template--clean {
+
+	/* Full width up to 900px: in a flex column (a product page summary) auto margins alone shrink it to its content. */
+	width: 100%;
 	max-width: 900px;
 	margin-inline: auto;
 }
@@ -1355,6 +1992,12 @@
 
 .mmbb-root .mmbb-template--gift .mmbb-panel {
 	background: var(--mmbb-surface);
+	color: color-mix(in srgb, var(--mmbb-bg) 92%, var(--mmbb-text));
+}
+
+/* The phone drawer has the same light surface, so its hint and close button need the dark colour too. */
+.mmbb-root .mmbb-template--gift .mmbb-drawer__head,
+.mmbb-root .mmbb-template--gift .mmbb-drawer__head .mmbb-btn {
 	color: color-mix(in srgb, var(--mmbb-bg) 92%, var(--mmbb-text));
 }
 
@@ -1707,6 +2350,9 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-8);
+
+	/* Without the count ring (a quiz) the headline would sit on the content below. */
+	margin-bottom: var(--space-6);
 }
 
 .mmbb-root .mmbb-night__deal {
@@ -1863,11 +2509,13 @@
 	padding: 24px 28px;
 }
 
-.mmbb-root .mmbb-template--night .mmbb-bar__inner {
+/* The tier progress takes the summary's place. A box without tiers keeps its summary, so the bar
+   still shows what is in the box and opens it. */
+.mmbb-root .mmbb-template--night .mmbb-bar__inner:has(.mmbb-bar__tier) {
 	grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
-.mmbb-root .mmbb-template--night .mmbb-bar__summary {
+.mmbb-root .mmbb-template--night .mmbb-bar__inner:has(.mmbb-bar__tier) .mmbb-bar__summary {
 	display: none;
 }
 
@@ -1976,6 +2624,9 @@
 	--ink-muted: color-mix(in srgb, var(--mmbb-button-text) 82%, transparent);
 	--on-ink: var(--mmbb-accent);
 
+	/* The panel is the accent colour here, and the savings colour is for text on a card. */
+	--max-strong: var(--mmbb-button-text);
+
 	height: 100%;
 	border: 0;
 	background: transparent;
@@ -2039,6 +2690,11 @@
 	align-items: flex-start;
 	justify-content: space-between;
 	gap: var(--space-5);
+}
+
+/* A set has no discount steps between its title and its photo. */
+.mmbb-root .mmbb-compact__head + .mmbb-builder__inner {
+	margin-top: var(--space-5);
 }
 
 .mmbb-root .mmbb-compact__head h2 {
@@ -2209,20 +2865,18 @@
 	color: var(--mmbb-button-text);
 }
 
+/* The bar is light here, so its "strong" colours are swapped as a set. Changing only the
+   background left the discount message, the track and the disabled button styled for a dark bar:
+   white text on light grey. */
 .mmbb-root .mmbb-template--compact .mmbb-bar {
-	background: color-mix(in srgb, var(--mmbb-text) 4%, var(--mmbb-surface));
-	color: var(--mmbb-text);
+	--surface-strong: color-mix(in srgb, var(--mmbb-on-surface) 4%, var(--mmbb-surface));
+	--on-strong: var(--mmbb-on-surface);
+	--on-strong-muted: var(--mmbb-on-surface-muted);
+	--pop: var(--max-strong);
+
+	background: var(--surface-strong);
+	color: var(--on-strong);
 	box-shadow: none;
-}
-
-.mmbb-root .mmbb-template--compact .mmbb-bar__count,
-.mmbb-root .mmbb-template--compact .mmbb-bar__total s {
-	color: var(--mmbb-muted);
-}
-
-.mmbb-root .mmbb-template--compact .mmbb-bar__count b,
-.mmbb-root .mmbb-template--compact .mmbb-bar__total b {
-	color: var(--mmbb-text);
 }
 
 /* stylelint-enable no-descending-specificity */
@@ -2417,4 +3071,37 @@
 		white-space: normal;
 		text-wrap: balance;
 	}
+}
+
+/* The phone layout also follows the JS narrow state. The JS measures the box inside its wide
+   padding, the query measures it inside the smaller phone padding, so a box 792-887px wide
+   (a theme column beside a sidebar) ran the phone bar inside the two-column Editorial and
+   Split pages: the bar and the set's footer stuck out of the box and headlines broke mid-word. */
+.mmbb-root.is-mmbb-narrow .mmbb-template--editorial,
+.mmbb-root.is-mmbb-narrow .mmbb-template--split {
+	display: block;
+	margin: 0;
+}
+
+.mmbb-root.is-mmbb-narrow .mmbb-template--editorial > .mmbb-builder__inner,
+.mmbb-root.is-mmbb-narrow .mmbb-template--split > .mmbb-builder__inner {
+	display: flex;
+}
+
+.mmbb-root.is-mmbb-narrow .mmbb-editorial__intro,
+.mmbb-root.is-mmbb-narrow .mmbb-split__intro {
+	margin-bottom: var(--space-6);
+	padding: var(--space-5);
+}
+
+.mmbb-root.is-mmbb-narrow .mmbb-template--split .mmbb-builder__main {
+	padding: 0;
+}
+
+/* Add-ons sit in a product page's side column: Editorial and Split keep their look there,
+   but not their two-column page layout, which has no room and squeezed the block to a sliver. */
+.mmbb-root .mmbb-template--editorial.is-inline,
+.mmbb-root .mmbb-template--split.is-inline {
+	display: block;
+	margin: 0;
 }

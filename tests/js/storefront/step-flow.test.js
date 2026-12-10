@@ -128,7 +128,7 @@ it( 'walks a box size campaign through size, fill, note and review', async () =>
 		'Review',
 	] );
 	expect( screen.getByText( 'Pick a box size' ) ).toBeTruthy();
-	fireEvent.click( button( 'Continue' ) );
+	fireEvent.click( button( 'Next: Fill your box' ) );
 
 	// Fill: the panel button waits for a full box.
 	expect(
@@ -137,8 +137,8 @@ it( 'walks a box size campaign through size, fill, note and review', async () =>
 	expect( button( /add 2 more to continue/i ).disabled ).toBe( true );
 	fireEvent.click( addButtons()[ 0 ] );
 	fireEvent.click( addButtons()[ 0 ] );
-	expect( button( 'Continue' ).disabled ).toBe( false );
-	fireEvent.click( button( 'Continue' ) );
+	expect( button( 'Next: Gift note' ).disabled ).toBe( false );
+	fireEvent.click( button( 'Next: Gift note' ) );
 
 	// Note: To and From, a live card and the packing slip option on by default.
 	expect( document.activeElement.textContent ).toBe(
@@ -187,10 +187,10 @@ it( 'walks a box size campaign through size, fill, note and review', async () =>
 
 it( 'asks for To and From only when the campaign wants names', () => {
 	render( <Builder payload={ giftPayload( { names: false } ) } /> );
-	fireEvent.click( button( 'Continue' ) );
+	fireEvent.click( button( 'Next: Fill your box' ) );
 	fireEvent.click( addButtons()[ 0 ] );
 	fireEvent.click( addButtons()[ 0 ] );
-	fireEvent.click( button( 'Continue' ) );
+	fireEvent.click( button( 'Next: Gift note' ) );
 	expect( screen.queryByLabelText( 'To' ) ).toBeNull();
 	expect( screen.queryByLabelText( 'From' ) ).toBeNull();
 	expect( screen.getByLabelText( 'Message' ) ).toBeTruthy();
@@ -199,10 +199,10 @@ it( 'asks for To and From only when the campaign wants names', () => {
 it( 'sends prices on the slip when the shopper unticks the option', async () => {
 	addBoxToCart.mockResolvedValue( { ok: true, cartUrl: '/cart/' } );
 	render( <Builder payload={ giftPayload() } navigate={ jest.fn() } /> );
-	fireEvent.click( button( 'Continue' ) );
+	fireEvent.click( button( 'Next: Fill your box' ) );
 	fireEvent.click( addButtons()[ 0 ] );
 	fireEvent.click( addButtons()[ 0 ] );
-	fireEvent.click( button( 'Continue' ) );
+	fireEvent.click( button( 'Next: Gift note' ) );
 	fireEvent.click(
 		screen.getByLabelText( 'Hide prices on the packing slip' )
 	);
@@ -222,7 +222,7 @@ it( 'has only Fill and Review for a tiered box with no gift options', async () =
 	expect( stepLabels( container ) ).toEqual( [ 'Fill your box', 'Review' ] );
 	fireEvent.click( addButtons()[ 0 ] );
 	fireEvent.click( addButtons()[ 0 ] );
-	fireEvent.click( button( 'Continue' ) );
+	fireEvent.click( button( 'Next: Review' ) );
 	expect( screen.queryByLabelText( 'To' ) ).toBeNull();
 	fireEvent.click( button( 'Add box to cart' ) );
 	await waitFor( () => expect( navigate ).toHaveBeenCalledWith( '/cart/' ) );
@@ -231,10 +231,12 @@ it( 'has only Fill and Review for a tiered box with no gift options', async () =
 it( 'goes back through a finished step and keeps later steps shut until reached', () => {
 	render( <Builder payload={ payload() } /> );
 	// Review is not reached yet, so it is no button.
-	expect( screen.queryByRole( 'button', { name: /review/i } ) ).toBeNull();
+	expect(
+		screen.queryByRole( 'button', { name: /^\d+ review$/i } )
+	).toBeNull();
 	fireEvent.click( addButtons()[ 0 ] );
 	fireEvent.click( addButtons()[ 0 ] );
-	fireEvent.click( button( 'Continue' ) );
+	fireEvent.click( button( 'Next: Review' ) );
 	expect(
 		screen.getByRole( 'heading', { name: 'Review your box' } )
 	).toBeTruthy();
@@ -244,8 +246,8 @@ it( 'goes back through a finished step and keeps later steps shut until reached'
 		screen.getByRole( 'heading', { name: 'Fill your box' } )
 	).toBeTruthy();
 	// Picks are kept, and Review can be reached again.
-	expect( button( 'Continue' ).disabled ).toBe( false );
-	fireEvent.click( button( /review/i ) );
+	expect( button( 'Next: Review' ).disabled ).toBe( false );
+	fireEvent.click( button( /^\d+ review$/i ) );
 	expect(
 		screen.getByRole( 'heading', { name: 'Review your box' } )
 	).toBeTruthy();
@@ -253,17 +255,19 @@ it( 'goes back through a finished step and keeps later steps shut until reached'
 
 it( 'goes back to filling when a bigger box leaves the box short', () => {
 	render( <Builder payload={ giftPayload() } /> );
-	fireEvent.click( button( 'Continue' ) );
+	fireEvent.click( button( 'Next: Fill your box' ) );
 	fireEvent.click( addButtons()[ 0 ] );
 	fireEvent.click( addButtons()[ 0 ] );
-	fireEvent.click( button( 'Continue' ) );
+	fireEvent.click( button( 'Next: Gift note' ) );
 	fireEvent.click( button( 'Review box' ) );
 
 	fireEvent.click( button( 'Edit box size' ) );
 	fireEvent.click( screen.getAllByRole( 'radio' )[ 1 ] );
 	// Review stays shut while the box is short.
-	expect( screen.queryByRole( 'button', { name: /^review$/i } ) ).toBeNull();
-	fireEvent.click( button( 'Continue' ) );
+	expect(
+		screen.queryByRole( 'button', { name: /^\d+ review$/i } )
+	).toBeNull();
+	fireEvent.click( button( 'Next: Fill your box' ) );
 	expect( button( /add 1 more to continue/i ).disabled ).toBe( true );
 } );
 
@@ -285,12 +289,14 @@ it( 'starts on review when a box is edited from the cart', () => {
 	expect( button( 'Update your box' ) ).toBeTruthy();
 } );
 
-it( 'turns add to cart off in the editor preview', () => {
+it( 'shows add to cart as shoppers see it in the editor preview, and adds nothing', () => {
 	render( <Builder payload={ payload() } preview /> );
 	fireEvent.click( addButtons()[ 0 ] );
 	fireEvent.click( addButtons()[ 0 ] );
-	fireEvent.click( button( 'Continue' ) );
-	expect( button( 'Add box to cart' ).disabled ).toBe( true );
+	fireEvent.click( button( 'Next: Review' ) );
+	expect( button( 'Add box to cart' ).disabled ).toBe( false );
+	fireEvent.click( button( 'Add box to cart' ) );
+	expect( addBoxToCart ).not.toHaveBeenCalled();
 	expect(
 		screen.getByText( 'Add to cart is turned off in the editor.' )
 	).toBeTruthy();

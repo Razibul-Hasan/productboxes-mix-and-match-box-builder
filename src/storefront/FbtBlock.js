@@ -155,7 +155,15 @@ export default function FbtBlock( {
 	);
 
 	if ( ! anchor ) {
-		return null;
+		// Shoppers never see an empty block. The editor's preview explains why it is empty.
+		return preview ? (
+			<p className="mmbb-fbt mmbb-fbt__empty">
+				{ __(
+					'Add an in-stock product to your store to preview this. The suggestions show on its product page.',
+					'productboxes-mix-and-match-box-builder'
+				) }
+			</p>
+		) : null;
 	}
 
 	const chosen = suggestions.filter( ( row ) => picked.includes( row.id ) );
@@ -318,7 +326,8 @@ export default function FbtBlock( {
 					size="lg"
 					fullWidth={ narrow }
 					loading={ busy }
-					disabled={ preview || anchorOut || ! result.valid }
+					disabled={ anchorOut || ! result.valid }
+					// The preview shows the button as shoppers see it, in the box's colours; the click does nothing there.
 					onClick={ submit }
 				>
 					{ sprintf(

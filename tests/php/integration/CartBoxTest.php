@@ -219,6 +219,42 @@ class CartBoxTest extends \WP_UnitTestCase {
 		$this->assertSame( $picked, (int) wc_get_product( $product->get_id() )->get_image_id() );
 	}
 
+	/** Add-ons and a quiz have no product list: their photo comes from the products they do use. */
+	public function test_container_photo_for_addons_and_a_quiz() {
+		$photo = self::factory()->attachment->create_object( 'mug.jpg', 0, array( 'post_mime_type' => 'image/jpeg' ) );
+		$item  = new \WC_Product_Simple();
+		$item->set_name( 'Mug' );
+		$item->set_status( 'publish' );
+		$item->set_image_id( $photo );
+		$anchor   = $item->save();
+		$campaign = $this->repo->find( $this->campaign['id'] );
+		$product  = wc_get_product( $campaign['config']['container_product_id'] );
+		$product->set_image_id( '' );
+		$product->save();
+
+		$this->repo->save(
+			$this->campaign['id'],
+			array(
+				'type'     => 'fbt',
+				'products' => array( 'ids' => array() ),
+				'fbt'      => array( 'anchors' => array( $anchor ) ),
+			),
+			'Test box'
+		);
+		$this->assertSame( $photo, (int) wc_get_product( $product->get_id() )->get_image_id() );
+
+		$this->repo->save(
+			$this->campaign['id'],
+			array(
+				'type' => 'quiz',
+				'fbt'  => array( 'anchors' => array() ),
+				'quiz' => array( 'fallback' => array( $anchor ) ),
+			),
+			'Test box'
+		);
+		$this->assertSame( $photo, (int) wc_get_product( $product->get_id() )->get_image_id() );
+	}
+
 	/** The container follows the campaign name and goes to the trash with it. */
 	public function test_container_follows_the_campaign() {
 		$this->repo->save( $this->campaign['id'], array(), 'Renamed box' );
@@ -418,6 +454,22 @@ class CartBoxTest extends \WP_UnitTestCase {
 
 		$this->assertCount( 0, WC()->cart->get_cart() );
 		$this->assertGreaterThan( 0, wc_notice_count( 'error' ) );
+		wc_clear_notices();
+	}
+
+	/** Raising a box line's quantity past the items' stock keeps the box at the most boxes in stock. */
+	public function test_more_boxes_than_stock_lowers_the_quantity() {
+		$this->add();
+		$this->products[1]->set_stock_quantity( 5 );
+		$this->products[1]->save();
+		$line = $this->box_line();
+
+		WC()->cart->set_quantity( $line['key'], 3 );
+
+		$line = $this->box_line();
+		$this->assertNotNull( $line, 'The box must stay in the cart.' );
+		$this->assertSame( 2, (int) $line['quantity'] );
+		$this->assertGreaterThan( 0, wc_notice_count( 'notice' ) + wc_notice_count( 'error' ) );
 		wc_clear_notices();
 	}
 
@@ -800,12 +852,12 @@ class CartBoxTest extends \WP_UnitTestCase {
 
 	/** Options of one product make one row of the set: one of them completes it. */
 	public function test_a_curated_set_takes_one_option_per_product() {
-		$parent = new WC_Product_Variable();
+		$parent = new \WC_Product_Variable();
 		$parent->set_name( 'Candle' );
 		$parent->save();
 		$ids = array();
 		foreach ( array( '10', '20' ) as $price ) {
-			$variation = new WC_Product_Variation();
+			$variation = new \WC_Product_Variation();
 			$variation->set_parent_id( $parent->get_id() );
 			$variation->set_regular_price( $price );
 			$variation->save();

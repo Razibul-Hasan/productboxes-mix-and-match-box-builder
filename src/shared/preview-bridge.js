@@ -4,6 +4,10 @@
  * Admin → iframe: { type: 'mmbb:preview:config', boxId, config, payload }
  * Iframe → admin: { type: 'mmbb:preview:ready' } and { type: 'mmbb:preview:height', height }
  *
+ * A quiz has no live result endpoint in the editor, so the iframe asks the editor instead:
+ * Iframe → admin: { type: 'mmbb:preview:quiz', boxId, requestId, answers: string[] }
+ * Admin → iframe: { type: 'mmbb:preview:quiz-result', boxId, requestId, products, set_size } or { ..., error: string }
+ *
  * Both sides read messages only through acceptMessage(), which drops anything
  * from another origin or window, and anything that is not ours.
  */
@@ -11,8 +15,16 @@
 export const PREVIEW_CONFIG = 'mmbb:preview:config';
 export const PREVIEW_READY = 'mmbb:preview:ready';
 export const PREVIEW_HEIGHT = 'mmbb:preview:height';
+export const PREVIEW_QUIZ = 'mmbb:preview:quiz';
+export const PREVIEW_QUIZ_RESULT = 'mmbb:preview:quiz-result';
 
-const TYPES = [ PREVIEW_CONFIG, PREVIEW_READY, PREVIEW_HEIGHT ];
+const TYPES = [
+	PREVIEW_CONFIG,
+	PREVIEW_READY,
+	PREVIEW_HEIGHT,
+	PREVIEW_QUIZ,
+	PREVIEW_QUIZ_RESULT,
+];
 
 /**
  * The origin of an address, or '' when it can't be read.

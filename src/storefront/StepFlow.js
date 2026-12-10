@@ -196,10 +196,14 @@ export default function StepFlow( {
 	const back = () => goTo( ids[ index - 1 ] );
 
 	const gift = state.gift;
-	const continueLabel =
-		over > 0
-			? overLabel
-			: __( 'Continue', 'productboxes-mix-and-match-box-builder' );
+	// The button names where it goes: "Next: Gift note", never a bare Continue.
+	const nextAfter = ( id ) =>
+		sprintf(
+			/* translators: %s: Name of the next step, such as Gift note. */
+			__( 'Next: %s', 'productboxes-mix-and-match-box-builder' ),
+			labels[ ids[ ids.indexOf( id ) + 1 ] ] || labels.review
+		);
+	const continueLabel = over > 0 ? overLabel : nextAfter( 'fill' );
 	const compareAt = result.discount > 0 ? subtotal : null;
 
 	const panel = (
@@ -625,7 +629,8 @@ export default function StepFlow( {
 					variant="max"
 					size="lg"
 					fullWidth
-					disabled={ preview || ! ready }
+					disabled={ ! ready }
+					// The preview shows the button as shoppers see it, in the box's colours; the click does nothing there.
 					loading={ busy }
 					onClick={ onSubmit }
 					iconRight="arrowRight"
@@ -693,10 +698,7 @@ export default function StepFlow( {
 			{ sizeControl }
 			<div className="mmbb-flow__actions">
 				<Button variant="max" iconRight="arrowRight" onClick={ next }>
-					{ __(
-						'Continue',
-						'productboxes-mix-and-match-box-builder'
-					) }
+					{ nextAfter( 'size' ) }
 				</Button>
 			</div>
 		</div>

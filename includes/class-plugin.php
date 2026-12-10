@@ -36,6 +36,7 @@ final class Plugin {
 			Compatibility\Compatibility::class,
 			Storefront\Storefront::class,
 			Storefront\Product_Page::class,
+			Storefront\Quiz_Result::class,
 			Storefront\Preview::class,
 			Analytics\Collector::class,
 			Analytics\Rollup::class,

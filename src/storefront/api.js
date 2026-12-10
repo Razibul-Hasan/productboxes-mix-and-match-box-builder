@@ -36,6 +36,7 @@ function form( {
 	editKey,
 	analyticsSession,
 	anchor,
+	quiz,
 } ) {
 	const body = new URLSearchParams();
 	body.append( 'nonce', nonce );
@@ -78,6 +79,9 @@ function form( {
 	if ( anchor ) {
 		body.append( 'anchor', String( anchor ) );
 	}
+	( quiz || [] ).forEach( ( answerId ) =>
+		body.append( 'quiz[]', String( answerId ) )
+	);
 	return body;
 }
 
@@ -96,6 +100,7 @@ function form( {
  * @param {string}   options.editKey          Cart item key being edited, or ''.
  * @param {string}   options.analyticsSession Anonymous browser session, when enabled.
  * @param {number}   options.anchor           Frequently bought together: product id of the page's own product.
+ * @param {string[]} options.quiz             Preference quiz: the answer ids, one per question.
  * @param {Function} options.fetchImpl        `fetch`, replaceable in tests.
  * @return {Promise<Object>} { ok: true, cartUrl, nonce } or { ok: false, code, message }.
  */
@@ -108,6 +113,7 @@ export async function addBoxToCart( {
 	editKey = '',
 	analyticsSession = '',
 	anchor = 0,
+	quiz = [],
 	fetchImpl = ( ...args ) => window.fetch( ...args ),
 } ) {
 	const nonce = cart.nonce;
@@ -124,6 +130,7 @@ export async function addBoxToCart( {
 				editKey,
 				analyticsSession,
 				anchor,
+				quiz,
 			} ),
 			fetchImpl
 		);
@@ -141,6 +148,56 @@ export async function addBoxToCart( {
 		);
 	} catch ( error ) {
 		return failure( 'network', genericMessage() );
+	}
+}
+
+/**
+ * Ask the server for the set a quiz picks for these answers. It only reads, so it
+ * is safe to repeat. An expired nonce on a cached page answers `mmbb_nonce_expired`
+ * with a message asking the shopper to reload.
+ *
+ * @param {Object}   options
+ * @param {Object}   options.cart       Payload `cart`: { quizResultUrl, quizNonce }.
+ * @param {number}   options.campaignId Campaign id.
+ * @param {string[]} options.answers    Answer ids, one per question, in order.
+ * @param {Function} options.fetchImpl  `fetch`, replaceable in tests.
+ * @return {Promise<Object>} { ok: true, products, setSize } or { ok: false, code, message }.
+ */
+export async function fetchQuizResult( {
+	cart,
+	campaignId,
+	answers,
+	fetchImpl = ( ...args ) => window.fetch( ...args ),
+} ) {
+	const message = __(
+		'We couldn’t load your set. Check your connection and try again.',
+		'productboxes-mix-and-match-box-builder'
+	);
+	if ( ! cart || ! cart.quizResultUrl ) {
+		return failure( 'unavailable', message );
+	}
+	const body = new URLSearchParams();
+	body.append( 'nonce', cart.quizNonce || '' );
+	body.append( 'campaign_id', String( campaignId ) );
+	answers.forEach( ( answerId ) =>
+		body.append( 'answers[]', String( answerId ) )
+	);
+	try {
+		const json = await post( cart.quizResultUrl, body, fetchImpl );
+		if ( json && json.success && json.data ) {
+			const products = Array.isArray( json.data.products )
+				? json.data.products
+				: [];
+			return {
+				ok: true,
+				products,
+				setSize: Number( json.data.set_size ) || products.length,
+			};
+		}
+		const data = json && json.data ? json.data : {};
+		return failure( data.code || 'error', data.message || message );
+	} catch ( error ) {
+		return failure( 'network', message );
 	}
 }
 
