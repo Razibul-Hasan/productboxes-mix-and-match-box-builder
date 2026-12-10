@@ -16,6 +16,8 @@ import { useProductCatalog } from './hooks';
 import { moveItem } from './state';
 
 const PER_PAGE = 20;
+// Products listed at first, and added by each "Show more".
+const STEP = 4;
 
 function Thumb( { product } ) {
 	return (
@@ -67,6 +69,7 @@ export default function ProductIdPicker( {
 	const [ search, setSearch ] = useState( '' );
 	const [ page, setPage ] = useState( 1 );
 	const [ rows, setRows ] = useState( [] );
+	const [ visible, setVisible ] = useState( STEP );
 	const query = useDebouncedValue( search.trim(), 300 );
 	const request = useRequest(
 		() => getProducts( { search: query, page, per_page: PER_PAGE } ),
@@ -76,6 +79,7 @@ export default function ProductIdPicker( {
 	useEffect( () => {
 		setPage( 1 );
 		setRows( [] );
+		setVisible( STEP );
 	}, [ query ] );
 
 	useEffect( () => {
@@ -103,7 +107,16 @@ export default function ProductIdPicker( {
 	const listed = simpleOnly
 		? rows.filter( ( product ) => product.type === 'simple' )
 		: rows;
-	const hasMore = request.data && request.data.length === PER_PAGE;
+	const shown = listed.slice( 0, visible );
+	const canLoad = request.data && request.data.length === PER_PAGE;
+	const hasMore = listed.length > visible || canLoad;
+	const showMore = () => {
+		const next = visible + STEP;
+		setVisible( next );
+		if ( next > listed.length && canLoad && ! request.loading ) {
+			setPage( page + 1 );
+		}
+	};
 	const nameOf = ( id ) =>
 		catalog.byId[ id ]
 			? catalog.byId[ id ].name
@@ -242,7 +255,7 @@ export default function ProductIdPicker( {
 				</Notice>
 			) : (
 				<ItemGroup isBordered isSeparated aria-busy={ request.loading }>
-					{ listed.map( ( product ) => {
+					{ shown.map( ( product ) => {
 						const on = ids.includes( product.id );
 						return (
 							<Item key={ product.id }>
@@ -315,7 +328,7 @@ export default function ProductIdPicker( {
 					<Button
 						variant="secondary"
 						isBusy={ request.loading }
-						onClick={ () => setPage( page + 1 ) }
+						onClick={ showMore }
 					>
 						{ __(
 							'Show more',
