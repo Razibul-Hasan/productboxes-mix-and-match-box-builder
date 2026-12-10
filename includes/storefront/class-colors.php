@@ -10,8 +10,8 @@ namespace MixMax\BoxBuilder\Storefront;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Turns the design's accent and theme into token overrides. The JS twin is
- * src/shared/colors.js; both run tests/fixtures/color-cases.json.
+ * Turns the design's accent and theme into token overrides. The expected results
+ * are in tests/fixtures/color-cases.json.
  */
 final class Colors {
 	/** Surfaces and inks from tokens.css, needed to mix the accent's soft tint. */
