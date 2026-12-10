@@ -101,7 +101,10 @@ function BuilderView( { payload, preview, navigate, quizResult } ) {
 	const template = config.design.template || 'spotlight';
 	// Compact measures its padded card content, so its desktop reference is
 	// 496px wide inside a 560px shell. Keep that layout until genuinely narrow.
-	const narrow = width < ( template === 'compact' ? 480 : NARROW_BELOW );
+	// Add-ons have one small layout for every width, so the phone layout never applies.
+	const narrow =
+		config.type !== 'fbt' &&
+		width < ( template === 'compact' ? 480 : NARROW_BELOW );
 
 	useLayoutEffect( () => {
 		const root = rootRef.current?.closest( '.mmbb-builder' );
@@ -742,7 +745,6 @@ function BuilderView( { payload, preview, navigate, quizResult } ) {
 						env={ env }
 						decimals={ decimals }
 						convert={ convert }
-						narrow={ narrow }
 						busy={ busy }
 						preview={ preview }
 						error={ error }

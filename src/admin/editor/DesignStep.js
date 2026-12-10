@@ -57,8 +57,8 @@ const COLOR_FIELDS = [
 // Box types that draw their own view instead of the product grid and box summary.
 const CUSTOM_VIEWS = [ 'curated', 'fbt', 'quiz' ];
 
-// Templates that print a header of their own with the box's capacity and tiers.
-const HEADER_TEMPLATES = [ 'editorial', 'night', 'split' ];
+// The padding of the add-ons card on a product page, as in storefront.css.
+const FBT_PADDING = '16px';
 
 function DesignToggle( { label, help, value, onChange, options } ) {
 	return (
@@ -304,14 +304,20 @@ export default function DesignStep( { draft, dispatch } ) {
 	// Tiered, fixed and bundle boxes show the product grid, the box summary and its slots.
 	// A curated set, add-ons and a quiz draw their own view, so those options do nothing there.
 	const browse = ! CUSTOM_VIEWS.includes( type );
-	// Add-ons sit in a product page's summary column: templates with a big header of their
-	// own (capacity, tiers) don't fit there. A box that already uses one keeps it listed.
-	const templates = TEMPLATES.filter(
-		( item ) =>
-			! fbt ||
-			! HEADER_TEMPLATES.includes( item.id ) ||
-			item.id === design.template
-	);
+	// Add-ons are one small card, so padding made for a full page does not apply to them:
+	// a side left at that default shows the card's own padding.
+	const padding = fbt
+		? Object.fromEntries(
+				Object.entries( design.spacing.padding ).map(
+					( [ side, value ] ) => [
+						side,
+						value === DESIGN_DEFAULTS.spacing.padding[ side ]
+							? FBT_PADDING
+							: value,
+					]
+				)
+		  )
+		: design.spacing.padding;
 	const has = ( key ) => ! fixed.includes( key );
 	// Boxes from before the redesign keep their headline and intro at the top of the design;
 	// the storefront still shows those when the newer fields are empty, so the fields show them too.
@@ -382,7 +388,7 @@ export default function DesignStep( { draft, dispatch } ) {
 						) }
 					</p>
 					<TemplateCards
-						templates={ templates }
+						templates={ TEMPLATES }
 						value={ design.template }
 						onChange={ ( value ) => set( 'template', value ) }
 					/>
@@ -966,46 +972,49 @@ export default function DesignStep( { draft, dispatch } ) {
 							) }
 							initialOpen={ false }
 						>
-							<SelectControl
-								label={ __(
-									'Width',
-									'productboxes-mix-and-match-box-builder'
-								) }
-								value={ design.spacing.width }
-								options={ [
-									{
-										value: 'content',
-										label: __(
-											'Theme content width',
-											'productboxes-mix-and-match-box-builder'
-										),
-									},
-									{
-										value: 'wide',
-										label: __(
-											'Wide',
-											'productboxes-mix-and-match-box-builder'
-										),
-									},
-									{
-										value: 'full',
-										label: __(
-											'Full width',
-											'productboxes-mix-and-match-box-builder'
-										),
-									},
-								] }
-								onChange={ ( value ) =>
-									set( 'spacing.width', value )
-								}
-								__nextHasNoMarginBottom
-							/>
+							{ ! fbt ? (
+								<SelectControl
+									label={ __(
+										'Width',
+										'productboxes-mix-and-match-box-builder'
+									) }
+									value={ design.spacing.width }
+									options={ [
+										{
+											value: 'content',
+											label: __(
+												'Theme content width',
+												'productboxes-mix-and-match-box-builder'
+											),
+										},
+										{
+											value: 'wide',
+											label: __(
+												'Wide',
+												'productboxes-mix-and-match-box-builder'
+											),
+										},
+										{
+											value: 'full',
+											label: __(
+												'Full width',
+												'productboxes-mix-and-match-box-builder'
+											),
+										},
+									] }
+									onChange={ ( value ) =>
+										set( 'spacing.width', value )
+									}
+									__nextHasNoMarginBottom
+								/>
+							) : null }
 							<BoxControl
 								label={ __(
 									'Padding',
 									'productboxes-mix-and-match-box-builder'
 								) }
-								values={ design.spacing.padding }
+								values={ padding }
+								__next40pxDefaultSize
 								onChange={ ( value ) =>
 									set( 'spacing.padding', value )
 								}

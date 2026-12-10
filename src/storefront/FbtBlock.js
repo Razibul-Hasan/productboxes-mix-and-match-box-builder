@@ -4,6 +4,7 @@ import {
 	Badge,
 	Button,
 	Checkbox,
+	Icon,
 	Notice,
 	PricePair,
 	useMoney,
@@ -90,6 +91,13 @@ function nudge( result, formatMoney, convert ) {
 	return parts.join( ' · ' );
 }
 
+// A variation's line is its options, which shoppers need. Otherwise it is only the category.
+function Options( { row } ) {
+	return row.variation_id && row.meta ? (
+		<span className="mmbb-fbt__meta">{ row.meta }</span>
+	) : null;
+}
+
 function Name( { row } ) {
 	return row.url ? (
 		<a className="mmbb-fbt__name" href={ row.url }>
@@ -118,7 +126,6 @@ function Prices( { row } ) {
  * @param {Object}   props.env      Environment from createEnv().
  * @param {number}   props.decimals Currency decimals.
  * @param {Function} props.convert  Converts a store-currency number to minor units.
- * @param {boolean}  props.narrow   Stacked rows and a full-width button.
  * @param {boolean}  props.busy     Adding to the cart.
  * @param {boolean}  props.preview  Editor preview: add to cart is off.
  * @param {string}   props.error    Message from a failed add to cart.
@@ -129,7 +136,6 @@ export default function FbtBlock( {
 	env,
 	decimals,
 	convert,
-	narrow,
 	busy,
 	preview,
 	error,
@@ -220,10 +226,7 @@ export default function FbtBlock( {
 	}
 
 	return (
-		<section
-			className={ `mmbb-fbt${ narrow ? ' is-narrow' : '' }` }
-			aria-labelledby={ titleId }
-		>
+		<section className="mmbb-fbt" aria-labelledby={ titleId }>
 			<h3 id={ titleId } className="mmbb-fbt__title">
 				{ fbt.title ||
 					__(
@@ -233,23 +236,21 @@ export default function FbtBlock( {
 			</h3>
 			<ul className="mmbb-fbt__list">
 				<li className="mmbb-fbt__row is-anchor">
-					<span className="mmbb-fbt__lead" aria-hidden="true" />
+					<span className="mmbb-fbt__lead" aria-hidden="true">
+						<Icon name="check" size={ 14 } strokeWidth={ 2.75 } />
+					</span>
 					<span className="mmbb-fbt__thumb">
 						<Media image={ anchor.image || undefined } name="" />
 					</span>
 					<div className="mmbb-fbt__info">
+						<span className="mmbb-fbt__name">{ anchor.name }</span>
 						<span className="mmbb-fbt__tag">
 							{ __(
 								'This item',
 								'productboxes-mix-and-match-box-builder'
 							) }
 						</span>
-						<span className="mmbb-fbt__name">{ anchor.name }</span>
-						{ anchor.meta ? (
-							<span className="mmbb-fbt__meta">
-								{ anchor.meta }
-							</span>
-						) : null }
+						<Options row={ anchor } />
 					</div>
 					<div className="mmbb-fbt__price">
 						<Prices row={ anchor } />
@@ -288,11 +289,7 @@ export default function FbtBlock( {
 							</span>
 							<div className="mmbb-fbt__info">
 								<Name row={ row } />
-								{ row.meta ? (
-									<span className="mmbb-fbt__meta">
-										{ row.meta }
-									</span>
-								) : null }
+								<Options row={ row } />
 							</div>
 							<div className="mmbb-fbt__price">
 								{ out ? (
@@ -324,7 +321,7 @@ export default function FbtBlock( {
 				<Button
 					variant="max"
 					size="lg"
-					fullWidth={ narrow }
+					fullWidth
 					loading={ busy }
 					disabled={ anchorOut || ! result.valid }
 					// The preview shows the button as shoppers see it, in the box's colours; the click does nothing there.

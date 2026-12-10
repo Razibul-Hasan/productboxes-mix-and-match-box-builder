@@ -7,12 +7,12 @@
 	container-type: inline-size;
 	width: 100%;
 	max-width: 1280px;
-	margin-inline: auto;
+	margin: var(--mmbb-inline-gap, 0) auto;
 	--mmbb-pad: clamp(var(--space-4), 3vw, var(--space-8));
 	padding: var(--mmbb-pad-top) var(--mmbb-pad-right) var(--mmbb-pad-bottom)
 		var(--mmbb-pad-left);
 	border-radius: var(--mmbb-card-radius);
-	background: var(--mmbb-bg);
+	background: var(--mmbb-canvas, var(--mmbb-bg));
 	color: var(--mmbb-text);
 	font-family: var(--mmbb-font-body);
 }
@@ -913,11 +913,12 @@
 
 /* ---------- Frequently bought together ---------- */
 
-/* Sits in a product summary column, so it borrows the theme's font and colour and draws no card of its own. */
+/* A small offer next to the product form: one line a product, in the card drawn by
+   .mmbb-template.is-inline. The template gives the colours; the layout is the same for all. */
 .mmbb-root .mmbb-fbt {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-3);
+	gap: var(--space-2);
 	min-width: 0;
 	color: inherit;
 	font-family: inherit;
@@ -951,11 +952,11 @@
 
 .mmbb-root .mmbb-fbt__row {
 	display: grid;
-	grid-template-columns: 24px 48px minmax(0, 1fr) auto;
+	grid-template-columns: 18px 40px minmax(0, 1fr) auto;
 	align-items: center;
-	gap: var(--space-3);
+	gap: calc(var(--space-1) * 2.5);
 	margin: 0;
-	padding: var(--space-3) 0;
+	padding: var(--space-2) 0;
 	border-bottom: 1px solid var(--line);
 }
 
@@ -965,10 +966,24 @@
 	justify-content: center;
 }
 
+.mmbb-root .mmbb-fbt__lead .mmbb-check {
+	align-items: center;
+	margin: 0;
+}
+
+.mmbb-root .mmbb-fbt__lead .mmbb-check__box {
+	margin: 0;
+}
+
+/* The page's own item is always in, so its tick is fixed. */
+.mmbb-root .mmbb-fbt__lead > .mmbb-icon {
+	color: var(--ink-muted);
+}
+
 .mmbb-root .mmbb-fbt__thumb {
 	display: block;
-	width: 48px;
-	height: 48px;
+	width: 40px;
+	height: 40px;
 	overflow: hidden;
 	border-radius: var(--radius-sm);
 	background: var(--surface-sunken);
@@ -984,7 +999,6 @@
 .mmbb-root .mmbb-fbt__info {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-1);
 	min-width: 0;
 }
 
@@ -992,6 +1006,7 @@
 	color: inherit;
 	font-size: var(--body-sm-font-size);
 	line-height: var(--body-sm-line-height);
+	font-weight: 500;
 	overflow-wrap: anywhere;
 }
 
@@ -1012,9 +1027,22 @@
 }
 
 .mmbb-root .mmbb-fbt__price {
-	font-size: var(--body-sm-font-size);
 	font-variant-numeric: tabular-nums;
 	text-align: right;
+}
+
+.mmbb-root .mmbb-fbt__price .mmbb-price {
+	gap: 0 calc(var(--space-1) * 1.5);
+}
+
+.mmbb-root .mmbb-fbt__price .mmbb-price__old {
+	font-size: 13px;
+}
+
+.mmbb-root .mmbb-fbt__price .mmbb-price__now {
+	font-size: 14px;
+	line-height: 20px;
+	font-weight: 700;
 }
 
 /* An unticked row stays readable; only its picture and text step back. */
@@ -1027,7 +1055,7 @@
 .mmbb-root .mmbb-fbt__footer {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-3);
+	gap: var(--space-2);
 }
 
 .mmbb-root .mmbb-fbt__summary {
@@ -1040,7 +1068,7 @@
 
 /* What the picks save, in the box's savings colour like the other box types. */
 .mmbb-root .mmbb-fbt__msg {
-	flex: 1 1 12em;
+	flex: 1 1 10em;
 	margin: 0;
 	color: var(--max-strong);
 	font-weight: 600;
@@ -1052,42 +1080,22 @@
 	margin-left: auto;
 }
 
+.mmbb-root .mmbb-fbt__summary .mmbb-price__now {
+	font-size: 20px;
+	line-height: 28px;
+}
+
+.mmbb-root .mmbb-fbt__footer .mmbb-btn {
+	height: 44px;
+	font-size: 15px;
+}
+
 .mmbb-root .mmbb-fbt__foot {
 	margin: 0;
 	color: var(--ink-muted);
 	font-size: var(--caption-font-size);
 	line-height: var(--caption-line-height);
 	text-align: center;
-}
-
-/* Narrow column: the price drops under the name and the button takes the full width. */
-.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__row {
-	grid-template-columns: 24px 40px minmax(0, 1fr);
-	gap: var(--space-2) var(--space-3);
-}
-
-.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__thumb {
-	width: 40px;
-	height: 40px;
-}
-
-.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__price {
-	grid-column: 3;
-	text-align: left;
-}
-
-.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__summary {
-	flex-direction: column;
-	align-items: flex-start;
-}
-
-.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__summary .mmbb-price {
-	margin-left: 0;
-}
-
-/* In a column the message's 12em basis became a height and left a gap above the total. */
-.mmbb-root .mmbb-fbt.is-narrow .mmbb-fbt__msg {
-	flex: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1658,7 +1666,20 @@
 }
 
 /* Editor preview of add-ons: a product page drawn around the block, like WooCommerce's own. */
+
+/* A plain white page in neutral colours: the template only colours the card, and a dark template's
+   pale text could not be read on the page around it. */
 .mmbb-root .mmbb-pdp {
+	--ink: #111;
+	--ink-muted: #5b6069;
+	--ink-subtle: #5b6069;
+	--line: #e2e2dd;
+	--surface: #fff;
+	--surface-sunken: #f0f0ec;
+
+	box-sizing: border-box;
+	padding: clamp(16px, 4vw, 48px);
+	background: #fff;
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-4);
@@ -2681,6 +2702,7 @@
 	box-shadow: 0 20px 50px -24px color-mix(in srgb, var(--mmbb-text) 25%, transparent);
 }
 
+
 .mmbb-root .mmbb-template--compact .mmbb-hero {
 	display: none;
 }
@@ -3098,10 +3120,101 @@
 	padding: 0;
 }
 
-/* Add-ons sit in a product page's side column: Editorial and Split keep their look there,
-   but not their two-column page layout, which has no room and squeezed the block to a sliver. */
-.mmbb-root .mmbb-template--editorial.is-inline,
-.mmbb-root .mmbb-template--split.is-inline {
+/* Add-ons sit in a product page's side column. There every template is one small card in the
+   template's colours (Template_Styles::inline_vars()), without its page layout, hero or canvas. */
+.mmbb-root .mmbb-template.is-inline {
+	--ink: var(--mmbb-inline-ink);
+	--ink-muted: var(--mmbb-inline-muted);
+	--ink-subtle: var(--mmbb-inline-muted);
+	--on-ink: var(--mmbb-inline-bg);
+	--max-strong: var(--mmbb-inline-savings);
+	--line: color-mix(in srgb, var(--mmbb-inline-ink) 14%, transparent);
+
 	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 420px;
 	margin: 0;
+	padding: var(--mmbb-inline-top, 16px) var(--mmbb-inline-right, 16px)
+		var(--mmbb-inline-bottom, 16px) var(--mmbb-inline-left, 16px);
+	border: 1px solid var(--line);
+	border-radius: var(--mmbb-card-radius);
+	background: var(--mmbb-inline-bg);
+	color: var(--ink);
+	box-shadow: none;
+}
+
+.mmbb-root .mmbb-template.is-inline > .mmbb-builder__inner {
+	display: block;
+	padding: 0;
+}
+
+/* Editorial has square corners everywhere. */
+.mmbb-root .mmbb-template--editorial.is-inline {
+	border-radius: 0;
+}
+
+/* A product page puts the card inside the theme's own product styles, which weigh more than the
+   builder's normal rules: OceanWP and Twenty Sixteen space out lists, Kadence spaces paragraphs,
+   Twenty Fifteen to Seventeen draw link underlines as borders and shadows, Twenty Twenty and
+   Twenty Twenty-One pad every section, and Astra puts a shadow on images. */
+.mmbb-root.mmbb-builder .mmbb-template.is-inline .mmbb-fbt {
+	margin: 0;
+	padding: 0;
+}
+
+.mmbb-root.mmbb-builder .mmbb-template.is-inline .mmbb-fbt__title,
+.mmbb-root.mmbb-builder .mmbb-template.is-inline .mmbb-fbt__msg {
+	margin: 0;
+	padding: 0;
+}
+
+.mmbb-root.mmbb-builder .mmbb-template.is-inline .mmbb-fbt__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.mmbb-root.mmbb-builder .mmbb-template.is-inline .mmbb-fbt__row {
+	margin: 0;
+	list-style: none;
+}
+
+.mmbb-root.mmbb-builder .mmbb-template.is-inline .mmbb-fbt__name {
+	border: 0;
+	box-shadow: none;
+}
+
+.mmbb-root.mmbb-builder .mmbb-template.is-inline .mmbb-fbt__thumb img {
+	border-radius: 0;
+	box-shadow: none;
+}
+
+/* Some themes give the summary less than 300px (Twenty Fourteen: 228px). The name and the price
+   no longer fit side by side there: the name was cut to one letter a line. */
+@container mmbb-builder (max-width: 299px) {
+
+	.mmbb-root .mmbb-template.is-inline .mmbb-fbt__row {
+		grid-template-columns: 18px 40px minmax(0, 1fr);
+		row-gap: 0;
+	}
+
+	.mmbb-root .mmbb-template.is-inline .mmbb-fbt__lead,
+	.mmbb-root .mmbb-template.is-inline .mmbb-fbt__thumb {
+		grid-row: 1 / span 2;
+	}
+
+	.mmbb-root .mmbb-template.is-inline .mmbb-fbt__info {
+		align-self: end;
+	}
+
+	.mmbb-root .mmbb-template.is-inline .mmbb-fbt__price {
+		grid-column: 3;
+		align-self: start;
+		text-align: left;
+	}
+
+	.mmbb-root .mmbb-template.is-inline .mmbb-fbt__price .mmbb-price {
+		justify-content: flex-start;
+	}
 }

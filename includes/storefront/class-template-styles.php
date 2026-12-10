@@ -7,6 +7,8 @@
 
 namespace MixMax\BoxBuilder\Storefront;
 
+use MixMax\BoxBuilder\Campaigns\Config;
+
 defined( 'ABSPATH' ) || exit;
 
 /** Resolve one design object into the variables shared by every template. */
@@ -132,6 +134,38 @@ final class Template_Styles {
 			'vars'     => $vars,
 			'fonts'    => array_values( array_unique( array_filter( array( $head_slug, $body_slug ) ) ) ),
 		);
+	}
+
+	/**
+	 * The variables for a box that sits inside a product page: one small card in the template's
+	 * colours, with no canvas around it. A background the merchant picked colours the card.
+	 *
+	 * @param array $vars   Variables from resolve().
+	 * @param array $design Public campaign design.
+	 * @return array
+	 */
+	public static function inline_vars( array $vars, array $design ) {
+		// Compact is a white card on a tinted page; without the page, the card's colour is the look.
+		$on_surface = 'compact' === $design['template'] && '' === (string) $design['colors']['background'];
+		$card       = $on_surface ? $vars['--mmbb-surface'] : $vars['--mmbb-bg'];
+
+		$vars['--mmbb-canvas'] = 'transparent';
+		// Keeps the card off the Add to cart button in themes that leave no space around the form.
+		$vars['--mmbb-inline-gap']     = '16px';
+		$vars['--mmbb-inline-bg']      = $card;
+		$vars['--mmbb-inline-ink']     = $on_surface ? $vars['--mmbb-on-surface'] : $vars['--mmbb-text'];
+		$vars['--mmbb-inline-muted']   = $on_surface ? $vars['--mmbb-on-surface-muted'] : $vars['--mmbb-muted'];
+		$vars['--mmbb-inline-savings'] = Colors::as_text( $vars['--mmbb-savings'], $card );
+
+		// Padding belongs to the card here. The default is made for a full page, so only a changed side counts.
+		$defaults = Config::defaults();
+		foreach ( $defaults['design']['spacing']['padding'] as $side => $default ) {
+			$vars[ '--mmbb-pad-' . $side ] = '0px';
+			if ( $default !== $design['spacing']['padding'][ $side ] ) {
+				$vars[ '--mmbb-inline-' . $side ] = $design['spacing']['padding'][ $side ];
+			}
+		}
+		return $vars;
 	}
 
 	/**

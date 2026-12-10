@@ -1564,12 +1564,19 @@ describe( 'box editor', () => {
 			);
 			expect( screen.getByLabelText( 'Body font' ) ).toBeTruthy();
 			expect( screen.queryByLabelText( 'Heading font' ) ).toBeNull();
+			fireEvent.click(
+				screen.getByRole( 'button', { name: 'Spacing and width' } )
+			);
+			expect( screen.queryByLabelText( 'Width' ) ).toBeNull();
 
 			fireEvent.click(
 				screen.getByRole( 'radio', { name: 'Template' } )
 			);
 			expect( screen.getByLabelText( 'Spotlight' ) ).toBeTruthy();
-			expect( screen.queryByLabelText( 'Night' ) ).toBeNull();
+			// Every template is a small card there, so all of them are offered.
+			[ 'Editorial', 'Night', 'Split screen', 'Compact card' ].forEach(
+				( name ) => expect( screen.getByLabelText( name ) ).toBeTruthy()
+			);
 		} );
 
 		it( 'has no countdown for add-ons, which show no timer', async () => {

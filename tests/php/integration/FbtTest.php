@@ -14,8 +14,10 @@ use MixMax\BoxBuilder\Campaigns\Fbt_Index;
 use MixMax\BoxBuilder\Cart\Cart_Lines;
 use MixMax\BoxBuilder\Cart\Fbt_Suggestions;
 use MixMax\BoxBuilder\Settings\Settings;
+use MixMax\BoxBuilder\Storefront\Colors;
 use MixMax\BoxBuilder\Storefront\Payload;
 use MixMax\BoxBuilder\Storefront\Product_Page;
+use MixMax\BoxBuilder\Storefront\Template_Styles;
 
 /** The page hook, the index, the suggestions and add to cart for an fbt campaign. */
 class FbtTest extends \WP_UnitTestCase {
@@ -378,6 +380,38 @@ class FbtTest extends \WP_UnitTestCase {
 		$this->assertSame( $this->products[5]->get_id(), $other['products'][0]['id'], 'Another page does not get the first page\'s cached list.' );
 		$again = Payload::build( $campaign, array( 'anchor' => $this->products[1]->get_id() ) );
 		$this->assertSame( $this->products[1]->get_id(), $again['products'][0]['id'] );
+	}
+
+	/** Every template is one card in its own colours, with no canvas around it and readable text. */
+	public function test_each_template_is_a_readable_card() {
+		$vars = function ( array $design ) {
+			$this->repo->save( $this->campaign['id'], array( 'design' => $design ) );
+			return (array) Payload::build( $this->repo->find( $this->campaign['id'] ), array( 'anchor' => $this->products[1]->get_id() ) )['styleVars'];
+		};
+
+		foreach ( array_keys( Template_Styles::DEFAULTS ) as $template ) {
+			$card = $vars( array( 'template' => $template ) );
+			$this->assertSame( 'transparent', $card['--mmbb-canvas'], $template );
+			$this->assertSame( '0px', $card['--mmbb-pad-left'], $template );
+			$this->assertArrayNotHasKey( '--mmbb-inline-left', $card, $template . ' keeps the card\'s own padding.' );
+			$this->assertGreaterThanOrEqual( 4.5, Colors::contrast( $card['--mmbb-inline-ink'], $card['--mmbb-inline-bg'] ), $template . ' text' );
+			$this->assertGreaterThanOrEqual( 4.5, Colors::contrast( $card['--mmbb-inline-savings'], $card['--mmbb-inline-bg'] ), $template . ' savings' );
+			$this->assertGreaterThanOrEqual( 3, Colors::contrast( $card['--mmbb-inline-muted'], $card['--mmbb-inline-bg'] ), $template . ' muted' );
+		}
+
+		$this->assertSame( '#ffffff', $vars( array( 'template' => 'compact' ) )['--mmbb-inline-bg'] );
+		$this->assertSame( '#0c0c10', $vars( array( 'template' => 'night' ) )['--mmbb-inline-bg'] );
+
+		$picked = $vars(
+			array(
+				'template' => 'compact',
+				'colors'   => array( 'background' => '#ffeecc' ),
+				'spacing'  => array( 'padding' => array( 'top' => '10px' ) ),
+			)
+		);
+		$this->assertSame( '#ffeecc', $picked['--mmbb-inline-bg'], 'A picked background colours the card.' );
+		$this->assertSame( '10px', $picked['--mmbb-inline-top'], 'Padding the merchant set goes on the card.' );
+		$this->assertStringContainsString( '--mmbb-canvas:transparent', str_replace( ' ', '', Template_Styles::rule( 1, $picked ) ) );
 	}
 
 	/**

@@ -10,9 +10,6 @@ import Spotlight from './Spotlight';
 import Steps from './Steps';
 import TemplateFrame from './TemplateFrame';
 
-// Templates whose own header takes a column beside the box.
-const HEADER_LAYOUTS = [ 'editorial', 'split' ];
-
 const TEMPLATES = {
 	spotlight: Spotlight,
 	clean: Clean,
@@ -33,7 +30,7 @@ const TEMPLATES = {
  * @param {string}  props.template Requested template slug.
  * @param {Object}  props.context  Live presentation values for template chrome.
  * @param {boolean} props.inline   Drawn inside another layout (add-ons on a product page):
- *                                 a template keeps its look but drops its header column.
+ *                                 a small card in the template's colours, without its header.
  */
 export default function TemplateRenderer( {
 	template,
@@ -41,10 +38,10 @@ export default function TemplateRenderer( {
 	inline = false,
 	...props
 } ) {
-	if ( inline && HEADER_LAYOUTS.includes( template ) ) {
+	if ( inline ) {
 		return (
 			<TemplateFrame
-				slug={ template }
+				slug={ TEMPLATES[ template ] ? template : 'spotlight' }
 				className="is-inline"
 				{ ...props }
 			/>

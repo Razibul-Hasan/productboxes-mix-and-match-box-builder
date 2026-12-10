@@ -59,8 +59,11 @@ final class Payload {
 		if ( isset( $view['template'] ) && in_array( $view['template'], Config::DESIGN_TEMPLATES, true ) ) {
 			$design['template'] = $view['template'];
 		}
-		$anchor     = 'fbt' === $config['type'] ? ( isset( $args['anchor'] ) ? absint( $args['anchor'] ) : self::fbt_anchor( $config, $view, $preview ) ) : 0;
-		$style      = Template_Styles::resolve( $design );
+		$anchor = 'fbt' === $config['type'] ? ( isset( $args['anchor'] ) ? absint( $args['anchor'] ) : self::fbt_anchor( $config, $view, $preview ) ) : 0;
+		$style  = Template_Styles::resolve( $design );
+		if ( 'fbt' === $config['type'] ) {
+			$style['vars'] = Template_Styles::inline_vars( $style['vars'], $design );
+		}
 		$colors     = Colors::resolve( $design, Colors::theme_accent() );
 		$color_vars = array(
 			'accent'      => '--max',
