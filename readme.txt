@@ -5,7 +5,7 @@ Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
 Requires Plugins: woocommerce
-Stable tag: 2.0.4
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,7 +42,11 @@ https://youtu.be/U_B8JJPrdC8
 * **Tiered discounts**, percentage or fixed, that grow as the box fills.
 * **Fixed-size boxes** (small, medium, large) with their own pricing.
 * **Fixed-price bundles** like any 3 for $18.
-* **Gift wrap and gift messages** for gift boxes.
+* **Product bundles** you put together, with a saving for taking the full set.
+* **Frequently bought together** offers on product pages.
+* **Product finder quiz** that recommends a set from each shopper's answers.
+* **Gift wrap and gift messages** with To and From names, and a packing slip without prices.
+* **Step-by-step or one-page** box building.
 * **10 storefront templates** with a live preview in your theme on desktop, tablet and mobile.
 * **Select products** manually or by WooCommerce category and tag.
 * **Live discount progress bar** with the next milestone.
@@ -54,9 +58,12 @@ https://youtu.be/U_B8JJPrdC8
 
 = Campaign Types =
 
-* **Tiered Discount** - bigger discounts for more products.
-* **Fixed Box Size** - predefined sizes with individual pricing.
-* **Bundle Price** - a set number of products for one price.
+* **Buy more, save more** - tiered discounts that grow with more products.
+* **Build a box** - predefined box sizes with individual pricing.
+* **X for $Y deal** - a set number of products for one price.
+* **Product bundle** - a ready-made set with a discount for taking all of it.
+* **Frequently bought together** - extra items shoppers tick on a product page.
+* **Product finder quiz** - a few questions, then a set picked for each shopper.
 
 = Documentation & Support =
 
@@ -95,15 +102,23 @@ Yes. Add products manually or select them by WooCommerce category or tag to cont
 
 = Can I offer tiered or volume discounts on product bundles? =
 
-Yes. Choose the **Tiered Discount** campaign type to offer percentage-based or fixed discounts as customers add more products. A live progress bar shows their current savings and next discount milestone. Try the [tiered discount demo](https://bestwebexpert.com/capsule-wardrobe-box/).
+Yes. Choose the **Buy more, save more** campaign type to offer percentage-based or fixed discounts as customers add more products. A live progress bar shows their current savings and next discount milestone. Try the [tiered discount demo](https://bestwebexpert.com/capsule-wardrobe-box/).
 
 = Can I create boxes with different sizes and prices? =
 
-Yes. The **Fixed Box Size** campaign type lets you offer predefined box sizes, such as small, medium and large, with individual pricing.
+Yes. The **Build a box** campaign type lets you offer predefined box sizes, such as small, medium and large, with individual pricing.
 
 = Can I sell a fixed-price bundle, such as any 3 products for $18? =
 
-Yes. Use the **Bundle Price** campaign type to set a price for a specific number of products. See the [mix and match shirt bundle demo](https://bestwebexpert.com/shirt-bundle/).
+Yes. Use the **X for $Y deal** campaign type to set a price for a specific number of products. See the [mix and match shirt bundle demo](https://bestwebexpert.com/shirt-bundle/).
+
+= Can I show "Frequently bought together" products on a product page? =
+
+Yes. Choose the **Frequently bought together** campaign type and pick the product pages to show it on. Shoppers tick the extra items they want and add everything to the cart together, with your discount applied.
+
+= Can I recommend products with a quiz? =
+
+Yes. The **Product finder quiz** campaign type asks shoppers a few questions and suggests a matching set, with one discount for the full set. Their answers are shown in the cart and on the order.
 
 = Can I create personalized gift boxes or gift baskets? =
 
@@ -156,6 +171,19 @@ Visit the [ProductBoxes documentation and demos](https://bestwebexpert.com/produ
 
 == Changelog ==
 
+= 2.1.0 =
+* Added: Product bundle, Frequently bought together and Product finder quiz campaign types.
+* Added: step-by-step box building.
+* Added: To and From names on gift messages, and a packing slip without prices.
+* Added: trash for boxes, with restore and permanent delete.
+* Added: CURCY and FOX (WOOCS) currency switcher support.
+* Added: Bricks, Flatsome, WoodMart, Twenty Ten, Twenty Sixteen and Twenty Twenty-One theme compatibility.
+* Added: compatibility with more cache, discount, wholesale, side cart, checkout and email plugins.
+* Fixed: picks lost when switching to a smaller box size.
+* Fixed: boxes dropped from the cart when stock runs short.
+* Improved: box editor, live preview and Dashboard.
+* Improved: text and colors in dark templates.
+
 = 2.0.4 =
 * Added: Divi theme and Divi Builder compatibility.
 * Added: notice for products hidden for having no price.
@@ -199,6 +227,9 @@ Visit the [ProductBoxes documentation and demos](https://bestwebexpert.com/produ
 * Initial release.
 
 == Upgrade Notice ==
+
+= 2.1.0 =
+Adds three campaign types: Product bundle, Frequently bought together and Product finder quiz. Also adds step-by-step gift boxes, an updated editor, and support for more themes, currency switchers and plugins. No data changes.
 
 = 2.0.4 =
 Adds Divi theme and Divi Builder compatibility, stops fixed-cart coupons from discounting boxes that do not allow coupons, fixes boxes that would not load with SiteGround Optimizer's JavaScript minification on, and fixes several templates on phones. No data changes.
