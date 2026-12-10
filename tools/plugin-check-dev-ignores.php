@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  * @return string[]
  */
 function mmbb_dev_plugin_check_directories() {
-	return array( '.claude', '.git', 'build-cache', 'coverage', 'design', 'docs', 'tests', 'tools' );
+	return array( '.claude', '.git', 'build-cache', 'coverage', 'design', 'docs', 'src', 'tests', 'tools' );
 }
 
 /**
@@ -44,6 +44,7 @@ function mmbb_dev_plugin_check_files() {
 		'package-lock.json',
 		'phpcs.xml.dist',
 		'phpunit.xml.dist',
+		'webpack.config.js',
 	);
 }
 

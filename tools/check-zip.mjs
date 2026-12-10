@@ -20,13 +20,13 @@ const { name } = JSON.parse( readFileSync( 'package.json', 'utf8' ) );
 const FORBIDDEN = [
 	[ /(^|\/)\./, 'hidden file' ],
 	[
-		/^(tests|tools|node_modules|vendor|docs|design|coverage)\//,
+		/^(src|tests|tools|node_modules|vendor|docs|design|coverage)\//,
 		'dev folder',
 	],
 	[ /\.(zip|map|log|bak|tmp|orig|psd|sketch)$/i, 'archive or dev artifact' ],
 	[ /\.(test|spec)\.[jt]sx?$/, 'test file' ],
 	[
-		/^(composer\.(json|lock)|package-lock\.json|phpcs\.xml(\.dist)?|phpunit\.xml(\.dist)?|jest-unit\.config\.js|AGENTS\.md|CLAUDE\.md)$/,
+		/^(composer\.(json|lock)|package-lock\.json|phpcs\.xml(\.dist)?|phpunit\.xml(\.dist)?|jest-unit\.config\.js|webpack\.config\.js|AGENTS\.md|CLAUDE\.md)$/,
 		'dev config',
 	],
 	// Built or bundled, but never loaded by the plugin.

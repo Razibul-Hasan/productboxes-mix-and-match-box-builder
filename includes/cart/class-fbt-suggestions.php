@@ -157,7 +157,7 @@ final class Fbt_Suggestions {
 					'status'       => 'publish',
 					'type'         => array( 'simple' ),
 					'category'     => $slugs,
-					'exclude'      => array( $anchor_id ),
+					'exclude'      => array( $anchor_id ), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- One id, the page's own product.
 					'stock_status' => 'instock',
 					'limit'        => self::CATEGORY_LIMIT,
 					'orderby'      => 'date',

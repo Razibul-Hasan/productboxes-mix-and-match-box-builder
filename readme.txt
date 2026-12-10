@@ -2,7 +2,7 @@
 Contributors: bestwpexpert
 Tags: build your own box, product bundles, mix and match, gift box, bundle discount
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Requires Plugins: woocommerce
 Stable tag: 2.0.4
@@ -234,9 +234,10 @@ Optional analytics stay in your WordPress database. Session IDs use browser `ses
 
 == Source Code and Build ==
 
-Source is in `src/`. Build with Node.js 20.19+: `npm install` then `npm run build`. Config: `package.json`, `webpack.config.js`.
+The files in `build/` are compiled. Their full, readable source is public, in the `src/` folder of the repository:
+https://github.com/Razibul-Hasan/productboxes-mix-and-match-box-builder
 
-Repository: https://github.com/Razibul-Hasan/mix-and-max-box-builder
+To build it, clone the repository and, with Node.js 20.19+, run `npm install` then `npm run build`.
 
 == Credits ==
 

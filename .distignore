@@ -4,6 +4,7 @@
 /docs
 /tests
 /tools
+/src
 /node_modules
 /vendor
 /AGENTS.md
@@ -12,6 +13,7 @@
 /phpcs.xml.dist
 /phpunit.xml.dist
 /jest-unit.config.js
+/webpack.config.js
 /.wp-env*
 /package-lock.json
 /*.zip
