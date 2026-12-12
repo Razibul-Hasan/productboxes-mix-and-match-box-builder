@@ -19,7 +19,6 @@
 		"zip": "npm run plugin-zip",
 		"env:start": "wp-env start",
 		"env:stop": "wp-env stop",
-		"blueprint": "node tools/blueprint/build.mjs",
 		"check-zip": "node tools/check-zip.mjs"
 	},
 	"files": [
