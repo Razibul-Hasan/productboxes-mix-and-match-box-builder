@@ -168,6 +168,11 @@ Yes. Optional analytics track campaign views, product picks, conversions, revenu
 5. Gift tray template.
 6. Night template.
 7. Mobile box builder with live discount progress.
+8. Step-by-step gift box: pick a size, fill it, add a note.
+9. Bundle price: any 3 items for one fixed price.
+10. Product bundle with a required item and a full-set discount.
+11. Frequently bought together on a product page.
+12. Product finder quiz results with a set discount.
 
 == Changelog ==
 
