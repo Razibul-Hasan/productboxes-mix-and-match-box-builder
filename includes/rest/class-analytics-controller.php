@@ -178,7 +178,7 @@ class Analytics_Controller extends Base_Controller {
 		$minor   = __( 'Currency minor units', 'productboxes-mix-and-match-box-builder' );
 		$number  = __( 'Number', 'productboxes-mix-and-match-box-builder' );
 		$percent = __( 'Percent', 'productboxes-mix-and-match-box-builder' );
-		$filter  = $data['campaign'] ? get_the_title( $data['campaign'] ) : __( 'All campaigns', 'productboxes-mix-and-match-box-builder' );
+		$filter  = $data['campaign'] ? (string) get_post_field( 'post_title', $data['campaign'], 'raw' ) : __( 'All campaigns', 'productboxes-mix-and-match-box-builder' );
 		foreach ( $data['kpis'] as $name => $metric ) {
 			$unit = in_array( $name, array( 'revenue', 'discount', 'avg_box_value' ), true ) ? $minor : $number;
 			if ( 'conversion' === $name ) {

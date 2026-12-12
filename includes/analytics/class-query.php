@@ -270,7 +270,7 @@ final class Query {
 			$performance[] = array_merge(
 				array(
 					'id'   => $id,
-					'name' => get_the_title( $post ),
+					'name' => $post->post_title, // Raw: get_the_title() turns "&" into "&#038;", which React shows as text.
 				),
 				self::ratios( $values )
 			);
