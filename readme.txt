@@ -15,16 +15,20 @@ Free WooCommerce mix and match box builder. Let shoppers build their own box or 
 
 **ProductBoxes** is a free WooCommerce mix and match, product bundle and build-your-own-box plugin. Shoppers pick products from a grid, watch their bundle discount grow live, and add the finished box to the cart in one click.
 
-Sell gift boxes, gift baskets, snack boxes, clothing bundles, beauty kits and samplers. Offer "pick any 3 for $18" deals, fixed-size boxes, or tiered volume discounts.
+Sell gift boxes, gift baskets, snack boxes, clothing bundles, beauty kits and samplers. Run "pick any 3 for one price" deals, fixed-size boxes, tiered volume discounts, ready-made bundles, frequently bought together offers and product finder quizzes.
 
-= Live Demos & Documentation =
+= See it live =
 
-* **[ProductBoxes Website, Features & Documentation](https://bestwebexpert.com/productboxes/)**
-* **[Demo: Build Your Own Capsule Wardrobe Box](https://bestwebexpert.com/capsule-wardrobe-box/)** - Tiered discounts
-* **[Demo: Gift Box Builder](https://bestwebexpert.com/gift-box-builder/)** - Gift Wrap and Message
-* **[Demo: Mix & Match Shirt Bundle](https://bestwebexpert.com/shirt-bundle/)** - Any 3 for one price
+* [Tiered discount: Capsule Wardrobe Box](https://bestwebexpert.com/capsule-wardrobe-box/)
+* [Fixed box sizes: Gift Box Builder](https://bestwebexpert.com/gift-box-builder/)
+* [Bundle price: Any 3 Shirts for $120](https://bestwebexpert.com/shirt-bundle/)
+* [Product bundle: Complete the Look Set](https://bestwebexpert.com/complete-the-look-set/)
+* [Frequently bought together: on a product page](https://bestwebexpert.com/product/court-classic-white-leather-sneakers/)
+* [Product finder quiz: Style Finder Quiz](https://bestwebexpert.com/style-finder-quiz/)
 
-= Watch the Video =
+All six campaign types, with guides: [ProductBoxes](https://bestwebexpert.com/productboxes/)
+
+= Watch the video =
 
 https://youtu.be/U_B8JJPrdC8
 
@@ -32,42 +36,37 @@ https://youtu.be/U_B8JJPrdC8
 
 * **Raise average order value** with "buy more, save more" bundle discounts.
 * **Sell custom boxes**, not static bundles.
-* **100% free** - no premium version, subscriptions or license keys.
-* **Fast and private** - all scripts, styles and fonts are local. No CDN or telemetry.
+* **100% free.** No premium version, subscription or license key.
+* **Fast and private.** All scripts, styles and fonts load locally. No CDN or telemetry.
 
-= Key Features =
+= Six campaign types =
 
-* **Build Your Own Box** from a customizable product grid.
-* **Simple products and variations** (size, color, flavor) in one box.
-* **Tiered discounts**, percentage or fixed, that grow as the box fills.
-* **Fixed-size boxes** (small, medium, large) with their own pricing.
-* **Fixed-price bundles** like any 3 for $18.
-* **Product bundles** you put together, with a saving for taking the full set.
-* **Frequently bought together** offers on product pages.
-* **Product finder quiz** that recommends a set from each shopper's answers.
-* **Gift wrap and gift messages** with To and From names, and a packing slip without prices.
+* **Buy more, save more:** tiered percentage or fixed discounts that grow as the box fills.
+* **Build a box:** predefined box sizes (small, medium, large) with their own pricing.
+* **X for $Y deal:** a set number of products for one price, like any 3 for $18.
+* **Product bundle:** a ready-made set with a saving for taking all of it.
+* **Frequently bought together:** extra items shoppers tick on a product page.
+* **Product finder quiz:** a few questions, then a set picked for each shopper.
+
+= Key features =
+
+* **Build your own box** from a customizable product grid.
+* **Simple products and variations** (size, color, flavor) in the same box.
+* **Gift wrap and gift messages** with To and From names, plus a packing slip without prices.
 * **Step-by-step or one-page** box building.
 * **10 storefront templates** with a live preview in your theme on desktop, tablet and mobile.
-* **Select products** manually or by WooCommerce category and tag.
-* **Live discount progress bar** with the next milestone.
+* **Pick products** manually or by WooCommerce category and tag.
+* **Live discount progress bar** showing the next milestone.
 * **Mobile-friendly**, with a sticky summary and bottom sheet.
 * **Edit boxes from the cart.**
-* **WooCommerce ready:** classic and block cart/checkout, HPOS, stock management.
+* **WooCommerce ready:** classic and block Cart and Checkout, HPOS and stock management.
+* **Multi-currency:** WooPayments Multi-Currency, CURCY and FOX (WOOCS).
 * **Analytics:** views, picks, conversions, revenue and discounts.
 * **Gutenberg block and shortcode.**
 
-= Campaign Types =
+= Documentation and support =
 
-* **Buy more, save more** - tiered discounts that grow with more products.
-* **Build a box** - predefined box sizes with individual pricing.
-* **X for $Y deal** - a set number of products for one price.
-* **Product bundle** - a ready-made set with a discount for taking all of it.
-* **Frequently bought together** - extra items shoppers tick on a product page.
-* **Product finder quiz** - a few questions, then a set picked for each shopper.
-
-= Documentation & Support =
-
-Guides and docs are on the [ProductBoxes plugin page](https://bestwebexpert.com/productboxes/). For questions, use the support forum here on WordPress.org.
+Guides for every campaign type are on the [ProductBoxes website](https://bestwebexpert.com/productboxes/). For questions, use the support forum here on WordPress.org.
 
 == Installation ==
 
@@ -80,85 +79,86 @@ Guides and docs are on the [ProductBoxes plugin page](https://bestwebexpert.com/
 
 `[mmbb_box id="12"]`
 
-Optional: `layout` (panel, bar, both), `columns` (3, 4, 5), `hero` (true, false), `template` (template ID).
+Optional attributes: `layout` (panel, bar, both), `columns` (3, 4, 5), `hero` (true, false), `template` (template ID).
 
 == Frequently Asked Questions ==
 
-= Is ProductBoxes a free WooCommerce mix and match box builder? =
+= Is ProductBoxes really free? =
 
-Yes. ProductBoxes is 100% free, with all features included. There is no premium version, subscription, license key or separate account required.
+Yes. Every feature is included. There is no premium version, subscription, license key or account to create.
 
 = How do I create a build-your-own-box in WooCommerce? =
 
-Go to **ProductBoxes** in your WordPress dashboard and create a campaign. Select the products customers can choose, configure your pricing or discount rules, pick a storefront template and publish the box on your site. Follow the [ProductBoxes documentation](https://bestwebexpert.com/productboxes/) for details.
+Go to **ProductBoxes** in your dashboard and create a campaign. Choose the products, set your pricing or discount rules, pick a storefront template and publish. The [ProductBoxes guides](https://bestwebexpert.com/productboxes/) walk through each step.
 
 = Can customers mix and match products in the same box? =
 
-Yes. Customers can build their own box from the products you make available, including simple products and product variations such as sizes, colors or flavors.
+Yes. Customers fill one box with any of the products you make available, including variations such as sizes, colors or flavors.
 
-= Can I choose which WooCommerce products appear in a box? =
+= Can I choose which products appear in a box? =
 
-Yes. Add products manually or select them by WooCommerce category or tag to control the choices shown in each campaign.
+Yes. Add products one by one, or pull them in by WooCommerce category or tag.
 
-= Can I offer tiered or volume discounts on product bundles? =
+= Can I offer tiered or volume discounts? =
 
-Yes. Choose the **Buy more, save more** campaign type to offer percentage-based or fixed discounts as customers add more products. A live progress bar shows their current savings and next discount milestone. Try the [tiered discount demo](https://bestwebexpert.com/capsule-wardrobe-box/).
+Yes. The **Buy more, save more** campaign type gives percentage or fixed discounts as customers add more products, and a live progress bar shows the next milestone. Try the [tiered discount demo](https://bestwebexpert.com/capsule-wardrobe-box/).
 
-= Can I create boxes with different sizes and prices? =
+= Can I sell boxes in different sizes and prices? =
 
-Yes. The **Build a box** campaign type lets you offer predefined box sizes, such as small, medium and large, with individual pricing.
+Yes. The **Build a box** campaign type offers predefined sizes, such as small, medium and large, each with its own price. See the [gift box builder demo](https://bestwebexpert.com/gift-box-builder/).
 
 = Can I sell a fixed-price bundle, such as any 3 products for $18? =
 
-Yes. Use the **X for $Y deal** campaign type to set a price for a specific number of products. See the [mix and match shirt bundle demo](https://bestwebexpert.com/shirt-bundle/).
+Yes. The **X for $Y deal** campaign type sets one price for a set number of products. See the [any 3 shirts demo](https://bestwebexpert.com/shirt-bundle/).
+
+= Can I sell a ready-made product bundle? =
+
+Yes. The **Product bundle** campaign type groups products into a set and gives a saving when the shopper takes all of it. See the [Complete the Look demo](https://bestwebexpert.com/complete-the-look-set/).
 
 = Can I show "Frequently bought together" products on a product page? =
 
-Yes. Choose the **Frequently bought together** campaign type and pick the product pages to show it on. Shoppers tick the extra items they want and add everything to the cart together, with your discount applied.
+Yes. Choose the **Frequently bought together** campaign type and pick the product pages to show it on. Shoppers tick the extra items they want and add everything to the cart at once, with your discount applied. See it on a [product page](https://bestwebexpert.com/product/court-classic-white-leather-sneakers/).
 
 = Can I recommend products with a quiz? =
 
-Yes. The **Product finder quiz** campaign type asks shoppers a few questions and suggests a matching set, with one discount for the full set. Their answers are shown in the cart and on the order.
+Yes. The **Product finder quiz** campaign type asks shoppers a few questions and suggests a matching set, with one discount for the full set. Their answers appear in the cart and on the order. Try the [Style Finder Quiz](https://bestwebexpert.com/style-finder-quiz/).
 
 = Can I create personalized gift boxes or gift baskets? =
 
-Yes. Create gift boxes and gift baskets that customers fill with their chosen products. You can also offer gift wrapping and a personal gift message. See the [gift box builder demo](https://bestwebexpert.com/gift-box-builder/).
+Yes. Customers fill a gift box or basket with their chosen products and can add gift wrap and a message with To and From names. The packing slip leaves prices out.
 
 = Can I customize the design of my box builder? =
 
-Yes. Choose from 10 responsive storefront templates and use the live preview to see how a box looks in your theme on desktop, tablet and mobile. You can also set a box image for use in the cart, checkout and order emails.
+Yes. Choose from 10 responsive storefront templates and preview them in your theme on desktop, tablet and mobile. You can also set a box image for the cart, checkout and order emails.
 
-= How do I add a mix and match box to a WordPress page? =
+= How do I add a box to a page? =
 
-Use the **ProductBoxes Box Builder** Gutenberg block or insert the shortcode `[mmbb_box id="12"]`, replacing `12` with your campaign ID. Shortcode options include `layout`, `columns`, `hero` and `template`.
+Use the **ProductBoxes Box Builder** block, or insert the shortcode `[mmbb_box id="12"]` with your campaign ID in place of `12`.
 
-= Does ProductBoxes work on mobile devices? =
+= Does it work on mobile? =
 
-Yes. The box builder is responsive and includes a mobile-friendly sticky summary and bottom sheet to help customers review their selections.
+Yes. The box builder is responsive, with a sticky summary and a bottom sheet so shoppers can review their picks.
 
 = Can customers edit a box after adding it to the cart? =
 
-Yes. Customers can edit their box selections from the WooCommerce cart.
+Yes. Customers can change their box selections from the WooCommerce cart.
 
-= Does ProductBoxes support WooCommerce Cart and Checkout blocks and HPOS? =
+= Does it support WooCommerce Cart and Checkout blocks and HPOS? =
 
-Yes. ProductBoxes works with classic and block-based Cart and Checkout experiences and supports WooCommerce High-Performance Order Storage (HPOS) and stock management.
+Yes. ProductBoxes works with both classic and block Cart and Checkout, and supports High-Performance Order Storage (HPOS) and stock management.
 
-= Does ProductBoxes work with multi-currency stores? =
+= Does it work with multi-currency stores? =
 
-ProductBoxes supports **WooPayments Multi-Currency**, **CURCY – Multi Currency for WooCommerce** and **FOX – Currency Switcher (WOOCS)**, including shopper-currency pricing in the cart. Box prices are converted once, at the shopper's rate. Other currency-switching plugins have not been tested.
+ProductBoxes supports **WooPayments Multi-Currency**, **CURCY – Multi Currency for WooCommerce** and **FOX – Currency Switcher (WOOCS)**, including shopper-currency pricing in the cart. Box prices are converted once, at the shopper's rate. Other currency switchers have not been tested.
 
 = Can I include virtual or downloadable products in a box? =
 
-Yes. Downloadable products in a purchased box keep their individual download permissions, limits and expiry settings. Customers can access downloads through their order information and **My Account > Downloads**. Boxes containing only virtual products do not require shipping unless a physical item or gift wrap is included.
+Yes. Downloadable products keep their own download permissions, limits and expiry, and customers find them in their order and under **My Account > Downloads**. Boxes with only virtual products skip shipping unless a physical item or gift wrap is added.
 
-= Does the plugin include campaign analytics? =
+= Does the plugin include analytics? =
 
-Yes. Optional analytics track campaign views, product picks, conversions, revenue and discounts. Analytics data is stored in your WordPress database and can be disabled in the plugin settings.
+Yes. Optional analytics track campaign views, product picks, conversions, revenue and discounts. The data stays in your WordPress database, and you can turn analytics off in the settings.
 
-= Where can I find documentation, demos or support? =
-
-Visit the [ProductBoxes documentation and demos](https://bestwebexpert.com/productboxes/). For help with the plugin, use its support forum on WordPress.org.
 == Screenshots ==
 
 1. Dashboard with campaign performance and analytics.
@@ -229,10 +229,10 @@ Visit the [ProductBoxes documentation and demos](https://bestwebexpert.com/produ
 == Upgrade Notice ==
 
 = 2.1.0 =
-Adds three campaign types: Product bundle, Frequently bought together and Product finder quiz. Also adds step-by-step gift boxes, an updated editor, and support for more themes, currency switchers and plugins. No data changes.
+Adds three campaign types: Product bundle, Frequently bought together and Product finder quiz. Also adds step-by-step boxes, gift message names, and support for more themes, currency switchers and plugins. No data changes.
 
 = 2.0.4 =
-Adds Divi theme and Divi Builder compatibility, stops fixed-cart coupons from discounting boxes that do not allow coupons, fixes boxes that would not load with SiteGround Optimizer's JavaScript minification on, and fixes several templates on phones. No data changes.
+Adds Divi compatibility, stops fixed-cart coupons from discounting boxes that do not allow coupons, fixes loading with SiteGround Optimizer JS minification, and fixes several templates on phones. No data changes.
 
 = 2.0.3 =
 Fixes missing download links in customer emails for boxes sold as one line, shows your box image in the Boxes list, and adds a Plugins page. No data changes.
@@ -241,27 +241,14 @@ Fixes missing download links in customer emails for boxes sold as one line, show
 Fixes missing download links and permissions for boxes sold as one line, and adds a box image picker so the cart and order emails show a photo of your box. Smaller download. No data changes.
 
 = 2.0.1 =
-Fixes cart prices with WooPayments Multi-Currency and removes shipping charges on boxes of virtual products. Style tab options now match each template, and the box looks right on more themes, including Elastra, Extendable and Inspiro. Adds options to hide the headline and intro. No data changes.
+Fixes cart prices with WooPayments Multi-Currency and removes shipping charges on boxes of virtual products. Adds options to hide the headline and intro, and support for Elastra, Extendable and Inspiro. No data changes.
 
 = 2.0.0 =
 Major redesign with 10 templates, a three-step editor and live preview. Existing data is preserved.
 
-== External Services ==
-
-ProductBoxes connects to no external services. No remote fonts, CDNs, telemetry or license checks.
-
 == Privacy ==
 
 Optional analytics stay in your WordPress database. Session IDs use browser `sessionStorage` (no cookies), only daily salted hashes are stored, and no IP addresses or user agents are collected. Raw events are deleted after 90 days by default. Disable analytics in settings or with the `mmbb_track_events` filter. Gift messages are stored with order items and support WordPress personal data export and erasure.
-
-== Developer Hooks ==
-
-* `mmbb_campaign_config_defaults` - default campaign config.
-* `mmbb_templates` - available templates.
-* `mmbb_pricing_quote` - modify pricing quotes.
-* `mmbb_campaign_saved` - after a campaign is saved.
-* `mmbb_ensure_container_product` - hidden container product creation.
-* `mmbb_track_events` - return false to disable analytics.
 
 == Source Code and Build ==
 
