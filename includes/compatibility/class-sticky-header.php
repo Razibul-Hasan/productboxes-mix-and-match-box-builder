@@ -37,13 +37,16 @@ final class Sticky_Header {
 	 * Script that keeps the variable at the bottom edge of the theme's fixed header.
 	 *
 	 * @param string $selector CSS selector of the elements that can be the fixed header.
+	 * @param bool   $sticky   Whether a `position: sticky` header counts too, for themes whose header
+	 *                         sticks to the top instead of being fixed.
 	 * @return string
 	 */
-	public static function script( $selector ) {
+	public static function script( $selector, $sticky = false ) {
+		$skip = $sticky ? 'cs.position!=="fixed"&&cs.position!=="sticky"' : 'cs.position!=="fixed"';
 		return '(function(){var d=document,root=d.documentElement,queued=0;'
 			. 'function update(){queued=0;var max=0;'
 			. 'd.querySelectorAll(' . wp_json_encode( $selector ) . ').forEach(function(el){'
-			. 'var cs=getComputedStyle(el);if(cs.position!=="fixed"||cs.display==="none"||cs.visibility==="hidden"){return;}'
+			. 'var cs=getComputedStyle(el);if(' . $skip . '||cs.display==="none"||cs.visibility==="hidden"){return;}'
 			// Full-width bars at the top only: not a side header, and not one that has slid away.
 			. 'var r=el.getBoundingClientRect();if(r.width<window.innerWidth/2||r.top>64||r.bottom<=0||r.height>window.innerHeight/2){return;}'
 			. 'max=Math.max(max,r.bottom);});'

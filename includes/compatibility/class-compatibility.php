@@ -75,6 +75,7 @@ final class Compatibility {
 			Themes\Flatsome::class,
 			Themes\Woodmart::class,
 			Themes\Bricks::class,
+			Themes\Bestwebexpert::class,
 		);
 	}
 

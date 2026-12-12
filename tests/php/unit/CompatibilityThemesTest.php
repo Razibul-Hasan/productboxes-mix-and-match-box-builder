@@ -13,6 +13,7 @@ use MixMax\BoxBuilder\Autoloader;
 use MixMax\BoxBuilder\Compatibility\Page_Frame;
 use MixMax\BoxBuilder\Compatibility\Sticky_Header;
 use MixMax\BoxBuilder\Compatibility\Themes\Astra;
+use MixMax\BoxBuilder\Compatibility\Themes\Bestwebexpert;
 use MixMax\BoxBuilder\Compatibility\Themes\Bricks;
 use MixMax\BoxBuilder\Compatibility\Themes\Divi;
 use MixMax\BoxBuilder\Compatibility\Themes\Flatsome;
@@ -26,7 +27,7 @@ use PHPUnit\Framework\TestCase;
 require_once dirname( __DIR__, 3 ) . '/includes/class-autoloader.php';
 Autoloader::register();
 
-/** Guards the CSS of the Flatsome, WoodMart and Bricks integrations. */
+/** Guards the CSS of the Flatsome, WoodMart, Bricks and BestWebExpert integrations. */
 final class CompatibilityThemesTest extends TestCase {
 	/**
 	 * Each theme's fixes, its body class and the z-index of its sticky header.
@@ -38,6 +39,7 @@ final class CompatibilityThemesTest extends TestCase {
 			'flatsome' => array( Flatsome::css(), '.mmbb-theme-flatsome', 1020 ),
 			'woodmart' => array( Woodmart::css(), '.mmbb-theme-woodmart', 390 ),
 			'bricks'   => array( Bricks::css(), '.mmbb-theme-bricks', 998 ),
+			'bwe'      => array( Bestwebexpert::css(), '.mmbb-theme-bestwebexpert', 999 ),
 		);
 	}
 
@@ -81,11 +83,12 @@ final class CompatibilityThemesTest extends TestCase {
 		// Flatsome publishes a height as well, but it can stay at 0.
 		$this->assertStringContainsString( 'var(' . Sticky_Header::VARIABLE . ',0px)', Flatsome::css() );
 		$this->assertStringContainsString( 'var(' . Sticky_Header::VARIABLE . ',0px)', Inspiro::css() );
+		$this->assertStringContainsString( 'var(' . Sticky_Header::VARIABLE . ',0px)', Bestwebexpert::css() );
 	}
 
 	/** Every part of the box that sticks near the top stays below a fixed header, not only the summary. */
 	public function test_all_sticky_parts_stay_below_the_header() {
-		foreach ( array( Flatsome::css(), Woodmart::css(), Bricks::css(), Divi::css(), Inspiro::css() ) as $css ) {
+		foreach ( array( Flatsome::css(), Woodmart::css(), Bricks::css(), Divi::css(), Inspiro::css(), Bestwebexpert::css() ) as $css ) {
 			foreach ( array( '.mmbb-builder__aside,', '.mmbb-curated__stage,', '.mmbb-pdp__gallery,', '.mmbb-flow__preview{top:calc(' ) as $part ) {
 				$this->assertStringContainsString( $part, $css );
 			}
@@ -99,6 +102,8 @@ final class CompatibilityThemesTest extends TestCase {
 			array( Woodmart::css(), '.mmbb-theme-woodmart', 350 ),
 			array( Astra::css(), '.mmbb-theme-astra', 99 ),
 			array( Inspiro::css(), '.mmbb-theme-inspiro', 9990 ),
+			array( Bestwebexpert::css(), '.mmbb-theme-bestwebexpert', 999 ),
+			array( Bestwebexpert::css( 5000 ), '.mmbb-theme-bestwebexpert', 5000 ),
 			array( $frames['storefront'], '.mmbb-theme-storefront', 9999 ),
 			array( $frames['ipsum'], '.mmbb-theme-ipsum', 10 ),
 		);
@@ -145,5 +150,21 @@ final class CompatibilityThemesTest extends TestCase {
 		foreach ( $found[1] as $selector ) {
 			$this->assertStringStartsWith( '.mmbb-root:is(.mmbb-root,#mmbb-boost) ', $selector );
 		}
+	}
+
+	/** BestWebExpert underlines content links with `.wp-singular .entry-content a` (0,2,1). */
+	public function test_bestwebexpert_link_reset_outweighs_content_links() {
+		$this->assertStringContainsString( 'body.mmbb-theme-bestwebexpert .mmbb-root a{text-decoration:none}', Bestwebexpert::css() );
+	}
+
+	/** A WhatsApp button raised in the Customizer stays below the box; the open phone menu stays above it. */
+	public function test_bestwebexpert_layers_follow_the_whatsapp_button() {
+		$drawer = static function ( $css ) {
+			preg_match( '/\.mmbb-drawer\{z-index:(\d+)\}/', $css, $found );
+			return (int) $found[1];
+		};
+		$this->assertGreaterThan( Bestwebexpert::HEADER_Z, $drawer( Bestwebexpert::css( 10 ) ) );
+		$this->assertGreaterThan( 5000, $drawer( Bestwebexpert::css( 5000 ) ) );
+		$this->assertLessThan( Bestwebexpert::MENU_Z, $drawer( Bestwebexpert::css( 99999 ) ) );
 	}
 }

@@ -177,7 +177,7 @@ Visit the [ProductBoxes documentation and demos](https://bestwebexpert.com/produ
 * Added: To and From names on gift messages, and a packing slip without prices.
 * Added: trash for boxes, with restore and permanent delete.
 * Added: CURCY and FOX (WOOCS) currency switcher support.
-* Added: Bricks, Flatsome, WoodMart, Twenty Ten, Twenty Sixteen and Twenty Twenty-One theme compatibility.
+* Added: Bricks, Flatsome, WoodMart, BestWebExpert, Twenty Ten, Twenty Sixteen and Twenty Twenty-One theme compatibility.
 * Added: compatibility with more cache, discount, wholesale, side cart, checkout and email plugins.
 * Fixed: picks lost when switching to a smaller box size.
 * Fixed: boxes dropped from the cart when stock runs short.

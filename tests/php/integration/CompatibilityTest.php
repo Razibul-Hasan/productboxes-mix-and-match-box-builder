@@ -16,6 +16,8 @@ use MixMax\BoxBuilder\Compatibility\Compatibility;
 use MixMax\BoxBuilder\Compatibility\Integration;
 use MixMax\BoxBuilder\Compatibility\Plugins\Siteground_Optimizer;
 use MixMax\BoxBuilder\Compatibility\Plugins\Woo_Payments;
+use MixMax\BoxBuilder\Compatibility\Sticky_Header;
+use MixMax\BoxBuilder\Compatibility\Themes\Bestwebexpert;
 use MixMax\BoxBuilder\Compatibility\Themes\Divi;
 use MixMax\BoxBuilder\Currency;
 use MixMax\BoxBuilder\Quotes;
@@ -120,6 +122,17 @@ class CompatibilityTest extends \WP_UnitTestCase {
 
 		$this->assertSame( 600, $quote['fee'] );
 		$this->assertSame( 2600, $quote['total'] );
+	}
+
+	/** BestWebExpert is not the test site's theme, so its integration stays off. */
+	public function test_bestwebexpert_is_inactive_without_the_theme() {
+		$this->assertFalse( ( new Bestwebexpert() )->is_active() );
+	}
+
+	/** Only themes that ask for it measure a sticky header; the others keep measuring fixed ones only. */
+	public function test_sticky_header_script_counts_sticky_only_on_request() {
+		$this->assertStringNotContainsString( '"sticky"', Sticky_Header::script( '#masthead' ) );
+		$this->assertStringContainsString( 'cs.position!=="fixed"&&cs.position!=="sticky"', Sticky_Header::script( '.bwe-hf', true ) );
 	}
 
 	/** Divi is not the test site's theme, so its integration stays off. */
