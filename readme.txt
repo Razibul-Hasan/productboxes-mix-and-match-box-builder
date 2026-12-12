@@ -30,7 +30,7 @@ All six campaign types, with guides: [ProductBoxes](https://bestwebexpert.com/pr
 
 = Watch the video =
 
-https://youtu.be/U_B8JJPrdC8
+https://youtu.be/tE7IfrIJeAU
 
 = Why ProductBoxes? =
 
